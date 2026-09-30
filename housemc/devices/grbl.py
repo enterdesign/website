@@ -30,7 +30,7 @@ class GrblLaser(Device):
             port=self.config.get("port", "/dev/ttyUSB0"), store=store,
             on_state=lambda s: self.set_state(**s), baud=self.config.get("baud", 115200),
             test_power_max=self.config.get("test_power_max", 30.0),
-            s_max=self.config.get("s_max", 1000.0))
+            s_max=self.config.get("s_max", 1000.0), debug=self.log)
         self.ctl.start()
 
     async def stop(self) -> None:

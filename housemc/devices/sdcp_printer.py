@@ -77,6 +77,7 @@ class SdcpPrinter(Device):
                 async with websockets.connect(self.url, ping_interval=None, open_timeout=5,
                                               max_size=2**22) as ws:
                     self._ws, backoff = ws, 1.0
+                    self.log("event", f"connected {self.url}")
                     self.set_state(connected=True, error_text=None, url=self.url)
                     await self._send(CMD["attributes"])
                     await self._send(CMD["status"])
@@ -90,6 +91,7 @@ class SdcpPrinter(Device):
                 raise
             except Exception as e:
                 log.debug("printer link: %s", e)
+                self.log("event", f"link error: {e}")
                 self.set_state(error_text=str(e))
             self._ws = None
             self.set_state(connected=False, print_state="offline")
@@ -106,10 +108,12 @@ class SdcpPrinter(Device):
         if self._ws is None:
             raise CommandError("printer is offline")
         rid = uuid.uuid4().hex
-        await self._ws.send(json.dumps({
+        payload = json.dumps({
             "Id": "", "Data": {"Cmd": cmd, "Data": data or {}, "RequestID": rid,
                                "MainboardID": self._mainboard,
-                               "TimeStamp": int(time.time() * 1000), "From": 1}}))
+                               "TimeStamp": int(time.time() * 1000), "From": 1}})
+        self.log("poll" if cmd in (0, 1) else "tx", payload)
+        await self._ws.send(payload)
         return rid
 
     def _on_message(self, msg) -> None:
@@ -120,6 +124,7 @@ class SdcpPrinter(Device):
         except ValueError:
             return
         topic = obj.get("Topic", "")
+        self.log("poll" if topic.startswith(("sdcp/status/", "sdcp/attributes/")) else "rx", str(msg))
         if "MainboardID" in obj and not self._mainboard:
             self._mainboard = obj["MainboardID"]
         if topic.startswith("sdcp/status/") and "Status" in obj:
@@ -141,10 +146,12 @@ class SdcpPrinter(Device):
         self._waiters[rid] = fut
         if self._ws is None:
             raise CommandError("printer is offline")
-        await self._ws.send(json.dumps({
+        payload = json.dumps({
             "Id": "", "Data": {"Cmd": cmd, "Data": data or {}, "RequestID": rid,
                                "MainboardID": self._mainboard,
-                               "TimeStamp": int(time.time() * 1000), "From": 1}}))
+                               "TimeStamp": int(time.time() * 1000), "From": 1}})
+        self.log("tx", payload)
+        await self._ws.send(payload)
         try:
             resp = await asyncio.wait_for(fut, 8)
         except asyncio.TimeoutError:

@@ -29,9 +29,10 @@ _STATUS = re.compile(r"<([^|>]+)((?:\|[^|>]+)*)>")
 class GrblController:
     def __init__(self, port: str, store: JobStore, on_state: Callable[[dict], None],
                  baud: int = 115200, poll: float = 0.2, reconnect: float = 2.0,
-                 test_power_max: float = 30.0, s_max: float = 1000.0):
+                 test_power_max: float = 30.0, s_max: float = 1000.0, debug=None):
         self.port, self.baud, self.store = port, baud, store
         self.on_state = on_state
+        self._debug = debug
         self.poll_interval, self.reconnect = poll, reconnect
         self.test_power_max, self.s_max = test_power_max, s_max
 
@@ -58,6 +59,10 @@ class GrblController:
 
         for j in self.store.recover():
             log.warning("job %s was interrupted by a restart; resumable from line %d", j.id, j.acked)
+
+    def _dbg(self, kind: str, text: str) -> None:
+        if self._debug:
+            self._debug(kind, text)
 
     # ---------------------------------------------------------------- thread plumbing
     def start(self) -> None:
@@ -116,6 +121,7 @@ class GrblController:
             self._emit(force=True)
             return False
         self.connected = True
+        self._dbg("event", f"opened {self.port}")
         self._buf = b""
         self.machine["state"] = "Connecting"
         self.message = "connected"
@@ -133,6 +139,7 @@ class GrblController:
 
     def _disconnected(self, why: str) -> None:
         log.warning("GRBL link lost: %s", why)
+        self._dbg("event", f"link lost: {why}")
         self._close()
         self.connected = False
         self.machine.update(state="Disconnected")
@@ -145,9 +152,14 @@ class GrblController:
         self.message = f"link lost: {why}"
         self._emit(force=True)
 
-    def _write_raw(self, data: bytes) -> None:
+    _RT = {b"?": ("poll", "? (status)"), b"!": ("tx", "! (feed hold)"), b"~": ("tx", "~ (cycle start)"),
+           b"\x18": ("tx", "Ctrl-X (soft reset)")}
+
+    def _write_raw(self, data: bytes, kind: str | None = None) -> None:
         assert self.ser is not None
         self.ser.write(data)
+        k, text = self._RT.get(data) or (kind or "tx", data.decode("ascii", "replace").strip())
+        self._dbg(k, text)
 
     def _read(self) -> None:
         assert self.ser is not None
@@ -163,6 +175,10 @@ class GrblController:
 
     # ---------------------------------------------------------------- incoming
     def _on_line(self, line: str) -> None:
+        if line.startswith("<"):
+            self._dbg("poll", line)
+        elif line != "ok" and not line.startswith("error:"):   # ok/error are logged in _acked
+            self._dbg("rx", line)
         if line == "ok":
             self._acked(None)
         elif line.startswith("error:"):
@@ -193,6 +209,8 @@ class GrblController:
             return
         n, idx = self._pending.popleft()
         self._pending_bytes -= n
+        self._dbg("stream" if idx is not None and not error else "rx" if not error else "error",
+                  error or "ok" + (f"  (line {idx + 1})" if idx is not None else ""))
         if idx is None:
             if error:
                 self.message = error
@@ -246,7 +264,7 @@ class GrblController:
             n = len(text) + 1
             if self._pending_bytes + n > RX_BUFFER:
                 break
-            self._write_raw((text + "\n").encode("ascii"))
+            self._write_raw((text + "\n").encode("ascii"), "stream" if idx is not None else "tx")
             self._pending.append((n, idx))
             self._pending_bytes += n
             self._send_q.popleft()
@@ -276,6 +294,7 @@ class GrblController:
         if not job:
             return
         job.state, job.error = state, error
+        self._dbg("event", f"job '{job.name}' -> {state}, {job.acked}/{job.total} lines" + (f" ({error})" if error else ""))
         if state in ("done", "error", "interrupted", "cancelled"):
             job.finished = time.time()
         self.store.save(job)

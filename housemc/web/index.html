@@ -24,13 +24,37 @@ button.d{color:var(--bad)}button:disabled{opacity:.4;cursor:default}
 .jog{display:grid;grid-template-columns:repeat(3,44px);gap:4px}.jog button{padding:8px 0}
 .job{display:flex;justify-content:space-between;gap:6px;padding:6px 0;border-top:1px solid var(--line);font-size:13px;align-items:center}
 #alerts div{background:var(--bad);color:#fff;padding:10px 16px;display:flex;justify-content:space-between;gap:10px}#alerts button{background:none;color:#fff;border-color:#fff}
+#dbg{position:fixed;left:0;right:0;bottom:0;height:38vh;background:var(--card);border-top:2px solid var(--acc);display:flex;flex-direction:column;z-index:10}
+#dbg[hidden]{display:none}.dbgbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);font-size:13px}.dbgbar button,.dbgbar select,.dbgbar input:not([type=checkbox]){padding:2px 8px;font-size:13px}
+#dbglog{flex:1;overflow:auto;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;padding:4px 10px;white-space:pre-wrap;word-break:break-all}
+#dbglog div{border-bottom:1px solid var(--line)}#dbglog .k{display:inline-block;width:52px;font-weight:600}#dbglog .t,#dbglog .d{color:var(--mute)}
+.k-cmd{color:var(--acc)}.k-error{color:var(--bad)}.k-event{color:var(--warn)}.k-tx{color:var(--ok)}.k-poll,.k-stream{color:var(--mute)}
+body.dbg-open main{padding-bottom:42vh}
 .err{color:var(--bad);font-size:13px}input[type=number]{width:84px}
 </style>
 </head>
 <body>
-<header><h1>HouseMC</h1><div id="chips"></div><span id="conn">connecting…</span></header>
+<header><h1>HouseMC</h1><div id="chips"></div><button id="dbgbtn" onclick="toggleDebug()">🐞 Debug</button><span id="conn">connecting…</span></header>
 <div id="alerts"></div>
 <main id="main"></main>
+<section id="dbg" hidden>
+  <div class="dbgbar">
+    <b>Debug trace</b>
+    <select id="dbgdev"><option value="">all devices</option></select>
+    <label><input type="checkbox" data-k="cmd" checked> commands</label>
+    <label><input type="checkbox" data-k="tx" checked> tx</label>
+    <label><input type="checkbox" data-k="rx" checked> rx</label>
+    <label><input type="checkbox" data-k="stream" checked> job stream</label>
+    <label><input type="checkbox" data-k="poll"> polling</label>
+    <label><input type="checkbox" data-k="event" checked> events</label>
+    <label><input type="checkbox" id="dbgscroll" checked> autoscroll</label>
+    <input id="dbgfind" placeholder="filter text…">
+    <button onclick="dbgClear()">Clear</button>
+    <a href="/api/debug/download"><button>Download</button></a>
+    <button onclick="toggleDebug()">✕</button>
+  </div>
+  <div id="dbglog"></div>
+</section>
 <script>
 const $main = document.getElementById('main'), cards = {};
 const h = (tag, a = {}, ...kids) => { const e = document.createElement(tag);
@@ -170,14 +194,37 @@ function apply(name, info) {
   setStatus(name, info);
 }
 const kinds = {};
+// ---- debug panel ------------------------------------------------------------------------
+const dbgEntries = []; const dbgEl = document.getElementById('dbglog');
+const dbgKinds = () => new Set([...document.querySelectorAll('#dbg [data-k]:checked')].map(c => c.dataset.k));
+function dbgMatches(e, ks) {
+  const dev = document.getElementById('dbgdev').value, q = document.getElementById('dbgfind').value.toLowerCase();
+  return (ks.has(e.kind) || e.kind === 'error') && (!dev || e.dev === dev) && (!q || e.text.toLowerCase().includes(q));
+}
+function dbgRow(e) {
+  const d = new Date(e.t * 1000), ts = d.toLocaleTimeString([], {hour12: false}) + '.' + String(d.getMilliseconds()).padStart(3, '0');
+  return h('div', {}, h('span', {class: 't'}, ts + ' '), h('span', {class: 'd'}, '[' + e.dev + '] '), h('span', {class: 'k k-' + e.kind}, e.kind), ' ', e.text);
+}
+function dbgRender() { const ks = dbgKinds(); dbgEl.replaceChildren(...dbgEntries.filter(e => dbgMatches(e, ks)).slice(-1000).map(dbgRow)); dbgScroll(); }
+function dbgScroll() { if (document.getElementById('dbgscroll').checked) dbgEl.scrollTop = dbgEl.scrollHeight; }
+function dbgAdd(list) {
+  const ks = dbgKinds(); dbgEntries.push(...list); if (dbgEntries.length > 3000) dbgEntries.splice(0, dbgEntries.length - 3000);
+  list.forEach(e => { const sel = document.getElementById('dbgdev'); if (![...sel.options].some(o => o.value === e.dev)) sel.append(h('option', {value: e.dev}, e.dev)); });
+  list.filter(e => dbgMatches(e, ks)).forEach(e => dbgEl.append(dbgRow(e)));
+  while (dbgEl.children.length > 1000) dbgEl.firstChild.remove(); dbgScroll();
+}
+function dbgClear() { dbgEntries.length = 0; dbgEl.replaceChildren(); }
+function toggleDebug() { const d = document.getElementById('dbg'); d.hidden = !d.hidden; document.body.classList.toggle('dbg-open', !d.hidden); if (!d.hidden) dbgRender(); }
+document.querySelectorAll('#dbg input, #dbg select').forEach(el => el.addEventListener('input', dbgRender));
 function showAlert(a) { const d = h('div', {}, new Date(a.time * 1000).toLocaleTimeString() + '  ' + a.text, h('button', {onclick: () => d.remove()}, 'dismiss')); document.getElementById('alerts').prepend(d); }
 function connect() {
   const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
   ws.onopen = () => document.getElementById('conn').textContent = 'live';
   ws.onclose = () => { document.getElementById('conn').textContent = 'reconnecting…'; setTimeout(connect, 2000); };
   ws.onmessage = e => { const m = JSON.parse(e.data);
-    if (m.type === 'snapshot') { Object.entries(m.devices).forEach(([n, d]) => { kinds[n] = d; apply(n, d); }); document.getElementById('alerts').replaceChildren(); (m.alerts || []).slice(-3).forEach(showAlert); }
+    if (m.type === 'snapshot') { Object.entries(m.devices).forEach(([n, d]) => { kinds[n] = d; apply(n, d); }); document.getElementById('alerts').replaceChildren(); (m.alerts || []).slice(-3).forEach(showAlert); dbgClear(); dbgAdd(m.debug || []); }
     else if (m.type === 'alert') showAlert(m.alert);
+    else if (m.type === 'debug') dbgAdd(m.entries);
     else if (kinds[m.device]) apply(m.device, {...kinds[m.device], state: m.state}); };
 }
 connect();

@@ -54,6 +54,14 @@ LaserGRBL can't stream to the Pi over the network by itself. Workflow: prepare t
 * **Before resuming, make sure the workpiece and the work origin haven't moved.** If the S9 was powered
   off, GRBL forgot its position: re-set the origin exactly as before (the S9 has no homing switches).
 
+## Debug trace
+
+Click **🐞 Debug** in the header for a live trace: every GUI command with its result and timing, the raw
+G-code sent to / received from GRBL, the SDCP messages to / from the printer, connection up/down events and
+safety-rule actions. Filter by device, kind or text; *Download* saves the trace. Status polling is hidden by
+default (tick *polling* to see it). It is also written to `<data_dir>/debug.log` (rotating, 3 × 2 MB), so
+you can inspect a session after the fact.
+
 ## Safety rules (abort on USB drop)
 
 `safety_rules` in the config react to a device losing its connection while busy. Shipped rule: if the

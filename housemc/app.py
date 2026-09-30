@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from housemc.core.device import CommandError
@@ -44,7 +44,8 @@ def create_app(config_path: str | None = None, config: dict | None = None) -> Fa
     async def command(name: str, request: Request):
         body = await request.json()
         try:
-            result = await device(name).command(body.get("action", ""), body.get("params") or {})
+            device(name)
+            result = await app.state.mgr.execute(name, body.get("action", ""), body.get("params") or {})
         except CommandError as e:
             raise HTTPException(400, str(e))
         return {"ok": True, "result": result}
@@ -54,17 +55,32 @@ def create_app(config_path: str | None = None, config: dict | None = None) -> Fa
         data = await request.body()
         if len(data) > 100_000_000:
             raise HTTPException(413, "file too large")
+        dev = device(name)
+        app.state.mgr.debug.add(name, "cmd", f"gui > upload {filename} ({len(data)} bytes)")
         try:
-            return {"ok": True, "result": await device(name).upload(filename, data)}
+            result = await dev.upload(filename, data)
         except CommandError as e:
+            app.state.mgr.debug.add(name, "error", f"upload failed: {e}")
             raise HTTPException(400, str(e))
+        app.state.mgr.debug.add(name, "cmd", f"upload ok -> {result.get('id') if isinstance(result, dict) else result}")
+        return {"ok": True, "result": result}
+
+    @app.get("/api/debug")
+    async def debug_entries(limit: int = 1000):
+        return app.state.mgr.debug.entries(limit)
+
+    @app.get("/api/debug/download")
+    async def debug_download():
+        return PlainTextResponse(app.state.mgr.debug.as_text(),
+                                 headers={"Content-Disposition": "attachment; filename=housemc-debug.txt"})
 
     @app.websocket("/ws")
     async def ws(sock: WebSocket):
         await sock.accept()
         q = app.state.mgr.subscribe()
         try:
-            await sock.send_text(json.dumps({"type": "snapshot", "devices": app.state.mgr.snapshot(), "alerts": app.state.mgr.alerts}))
+            await sock.send_text(json.dumps({"type": "snapshot", "devices": app.state.mgr.snapshot(), "alerts": app.state.mgr.alerts,
+                                        "debug": app.state.mgr.debug.entries(300)}))
             while True:
                 await sock.send_text(json.dumps(await q.get()))
         except (WebSocketDisconnect, RuntimeError):

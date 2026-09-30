@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import importlib
 import logging
 import time
@@ -11,7 +12,8 @@ import yaml
 
 from housemc import devices as devices_pkg
 from housemc import sim as sim_pkg
-from .device import REGISTRY, Context, Device
+from .debug import DebugLog
+from .device import REGISTRY, CommandError, Device, Context
 
 log = logging.getLogger("housemc")
 
@@ -33,7 +35,9 @@ class Manager:
         self.loop = loop
         data_dir = Path(cfg.get("data_dir", "data")).resolve()
         data_dir.mkdir(parents=True, exist_ok=True)
-        self.ctx = Context(loop=loop, data_dir=data_dir, publish=self._publish)
+        self.debug = DebugLog(loop, data_dir / "debug.log", self._broadcast)
+        self.ctx = Context(loop=loop, data_dir=data_dir, publish=self._publish,
+                           debug=self.debug.add)
         self.devices: dict[str, Device] = {}
         self.subscribers: set[asyncio.Queue] = set()
         self._sim_servers: list = []
@@ -70,6 +74,21 @@ class Manager:
                 log.exception("device %s failed to stop", dev.name)
         for srv in self._sim_servers:
             await srv.aclose()
+        self.debug.close()
+
+    async def execute(self, name: str, action: str, params: dict, source: str = "gui"):
+        """Run a device command, with the request, result and timing in the debug trace."""
+        dev = self.devices[name]
+        t0 = time.monotonic()
+        self.debug.add(name, "cmd", f"{source} > {action} {json.dumps(params) if params else ''}".rstrip())
+        try:
+            result = await dev.command(action, params)
+        except Exception as e:
+            self.debug.add(name, "error", f"{action} failed after {(time.monotonic() - t0) * 1000:.0f} ms: {e}")
+            raise
+        extra = f" -> {json.dumps(result, default=str)}" if result is not None else ""
+        self.debug.add(name, "cmd", f"{action} ok ({(time.monotonic() - t0) * 1000:.0f} ms){extra}")
+        return result
 
     def snapshot(self) -> dict:
         return {n: {"kind": d.kind, "label": d.label, "state": dict(d.state)}
@@ -77,6 +96,7 @@ class Manager:
 
     def alert(self, text: str) -> None:
         log.error("ALERT: %s", text)
+        self.debug.add("system", "error", f"ALERT {text}")
         a = {"time": time.time(), "text": text}
         self.alerts = (self.alerts + [a])[-20:]
         self._broadcast({"type": "alert", "alert": a})
@@ -91,6 +111,9 @@ class Manager:
 
     def _publish(self, name: str, state: dict) -> None:
         prev, self._prev[name] = self._prev.get(name, {}), state
+        if "connected" in state and prev.get("connected") != state["connected"]:
+            self.debug.add(name, "event", "link UP" if state["connected"] else
+                           f"link DOWN ({state.get('message') or state.get('error_text') or ''})")
         self._broadcast({"type": "state", "device": name, "state": state})
         dev = self.devices[name]
         for rule in self.rules:
@@ -112,7 +135,7 @@ class Manager:
             dev = self.devices[act["device"]]
             for attempt in range(1, 6):
                 try:
-                    await dev.command(act["action"], act.get("params") or {})
+                    await self.execute(act["device"], act["action"], act.get("params") or {}, "safety")
                     self.alert(f"Safety rule: {dev.label} -> {act['action']} done")
                     break
                 except Exception as e:

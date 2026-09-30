@@ -20,6 +20,7 @@ class Context:
     loop: asyncio.AbstractEventLoop
     data_dir: Path
     publish: Callable[[str, dict], None]
+    debug: Callable[[str, str, str], None] | None = None   # (device, kind, text)
 
 
 REGISTRY: dict[str, type["Device"]] = {}
@@ -57,6 +58,11 @@ class Device:
 
     async def upload(self, filename: str, data: bytes) -> Any:
         raise CommandError(f"{self.kind} does not accept uploads")
+
+    def log(self, kind: str, text: str) -> None:
+        """Write to the debug trace (thread-safe)."""
+        if self.ctx.debug:
+            self.ctx.debug(self.name, kind, text)
 
     def set_state(self, **fields) -> None:
         """Merge fields into state and push to the GUI if anything changed.

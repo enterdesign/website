@@ -146,3 +146,23 @@ async def test_usb_drop_while_idle_does_not_cancel_print(tmp_path):
         assert printer.state["print_state"] == "printing" and not mgr.alerts
     finally:
         await mgr.stop()
+
+
+async def test_debug_trace_records_commands_and_raw_traffic(tmp_path):
+    mgr = await _rig(tmp_path, 18027, 13035)
+    try:
+        await mgr.execute("laser", "send_line", {"line": "g4 p0"})
+        with pytest.raises(Exception):
+            await mgr.execute("printer", "start", {})               # missing filename -> error traced
+        await wait_for(lambda: any(e["kind"] == "rx" and e["text"] == "ok" for e in mgr.debug.entries()))
+        ents = mgr.debug.entries()
+        texts = [(e["dev"], e["kind"], e["text"]) for e in ents]
+        assert ("laser", "tx", "G4 P0") in texts, [t for t in texts if t[0] == "laser" and t[1] != "poll"]
+        assert any(d == "laser" and k == "cmd" and "send_line" in t for d, k, t in texts)
+        assert any(d == "printer" and k == "error" and "filename required" in t for d, k, t in texts)
+        assert any(k == "poll" for _, k, _ in texts)                  # status polling is traced as 'poll'
+        assert any(d == "printer" and k == "poll" and "TempOfNozzle" in t for d, k, t in texts)
+        assert "G4 P0" in mgr.debug.as_text()
+        assert "G4 P0" in (tmp_path / "debug.log").read_text()          # persisted for later sessions
+    finally:
+        await mgr.stop()
