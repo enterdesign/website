@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import importlib
 import logging
+import time
 import pkgutil
 from pathlib import Path
 
@@ -36,6 +37,10 @@ class Manager:
         self.devices: dict[str, Device] = {}
         self.subscribers: set[asyncio.Queue] = set()
         self._sim_servers: list = []
+        self._prev: dict[str, dict] = {}
+        self.alerts: list[dict] = []
+        self.rules = cfg.get("safety_rules", [])
+        self._tasks: set[asyncio.Task] = set()
         for d in cfg.get("devices", []):
             d = dict(d)
             name, kind = d.pop("name"), d.pop("kind")
@@ -70,6 +75,12 @@ class Manager:
         return {n: {"kind": d.kind, "label": d.label, "state": dict(d.state)}
                 for n, d in self.devices.items()}
 
+    def alert(self, text: str) -> None:
+        log.error("ALERT: %s", text)
+        a = {"time": time.time(), "text": text}
+        self.alerts = (self.alerts + [a])[-20:]
+        self._broadcast({"type": "alert", "alert": a})
+
     def subscribe(self) -> asyncio.Queue:
         q: asyncio.Queue = asyncio.Queue(maxsize=200)
         self.subscribers.add(q)
@@ -79,7 +90,39 @@ class Manager:
         self.subscribers.discard(q)
 
     def _publish(self, name: str, state: dict) -> None:
-        msg = {"type": "state", "device": name, "state": state}
+        prev, self._prev[name] = self._prev.get(name, {}), state
+        self._broadcast({"type": "state", "device": name, "state": state})
+        dev = self.devices[name]
+        for rule in self.rules:
+            when = rule["when"]
+            if when["device"] != name:
+                continue
+            # Triggers when the link goes up->down while the device was busy.
+            if (when.get("event", "disconnected") == "disconnected"
+                    and prev.get("connected") and not state.get("connected")
+                    and (not when.get("while_busy", True) or dev.is_busy(prev))):
+                self.alert(f"{dev.label}: connection lost during a job - "
+                           f"running safety rule '{rule.get('name', name)}'")
+                t = asyncio.get_running_loop().create_task(self._run_actions(rule))
+                self._tasks.add(t)
+                t.add_done_callback(self._tasks.discard)
+
+    async def _run_actions(self, rule: dict) -> None:
+        for act in rule.get("then", []):
+            dev = self.devices[act["device"]]
+            for attempt in range(1, 6):
+                try:
+                    await dev.command(act["action"], act.get("params") or {})
+                    self.alert(f"Safety rule: {dev.label} -> {act['action']} done")
+                    break
+                except Exception as e:
+                    if attempt == 5:
+                        self.alert(f"Safety rule FAILED: could not {act['action']} {dev.label} "
+                                   f"({e}). Do it manually!")
+                    else:
+                        await asyncio.sleep(1.5)
+
+    def _broadcast(self, msg: dict) -> None:
         for q in list(self.subscribers):
             try:
                 q.put_nowait(msg)

@@ -100,3 +100,49 @@ def test_api_end_to_end(tmp_path):
         assert j["state"] == "done" and j["percent"] == 100.0
         assert c.post("/api/devices/laser/upload?filename=bad.gcode", content="G1" + "X1" * 60
                       ).status_code == 400
+
+
+async def _rig(tmp_path, gport, pport):
+    from housemc.core.manager import Manager
+    cfg = {"data_dir": str(tmp_path),
+           "simulators": [{"kind": "grbl", "port": gport, "options": {"speed": 3}},
+                          {"kind": "sdcp", "port": pport, "options": {"speed": 5}}],
+           "safety_rules": [{"name": "usb", "when": {"device": "laser", "event": "disconnected"},
+                             "then": [{"device": "printer", "action": "cancel"}]}],
+           "devices": [{"name": "laser", "kind": "grbl", "port": f"socket://127.0.0.1:{gport}"},
+                       {"name": "printer", "kind": "sdcp", "host": "127.0.0.1", "port": pport}]}
+    mgr = Manager(cfg, asyncio.get_running_loop())
+    await mgr.start()
+    await wait_for(lambda: mgr.devices["laser"].state.get("machine", {}).get("state") == "Idle"
+                   and mgr.devices["printer"].state.get("print_state") == "idle")
+    return mgr
+
+
+async def test_usb_drop_during_job_cancels_print(tmp_path):
+    mgr = await _rig(tmp_path, 18025, 13033)
+    try:
+        laser, printer = mgr.devices["laser"], mgr.devices["printer"]
+        await printer.command("start", {"filename": "/local/benchy.gcode"})
+        await wait_for(lambda: printer.state["print_state"] == "printing")
+        job = await laser.upload("a.gcode", ("G21\nG90\nM4\n" + "\n".join(
+            f"G1X{i}Y0F300S100" for i in range(1, 200)) + "\nM5\n").encode())
+        await laser.command("job_start", {"job_id": job["id"]})
+        await wait_for(lambda: laser.state["job"]["state"] == "running")
+        mgr._sim_servers[0].sim.drop_clients()                    # USB cable pulled
+        await wait_for(lambda: printer.state["print_state"] == "idle", timeout=8)
+        assert any("safety rule" in a["text"].lower() for a in mgr.alerts)
+    finally:
+        await mgr.stop()
+
+
+async def test_usb_drop_while_idle_does_not_cancel_print(tmp_path):
+    mgr = await _rig(tmp_path, 18026, 13034)
+    try:
+        printer = mgr.devices["printer"]
+        await printer.command("start", {"filename": "/local/benchy.gcode"})
+        await wait_for(lambda: printer.state["print_state"] == "printing")
+        mgr._sim_servers[0].sim.drop_clients()                    # laser idle -> ignore
+        await asyncio.sleep(2.5)
+        assert printer.state["print_state"] == "printing" and not mgr.alerts
+    finally:
+        await mgr.stop()

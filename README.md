@@ -54,6 +54,14 @@ LaserGRBL can't stream to the Pi over the network by itself. Workflow: prepare t
 * **Before resuming, make sure the workpiece and the work origin haven't moved.** If the S9 was powered
   off, GRBL forgot its position: re-set the origin exactly as before (the S9 has no homing switches).
 
+## Safety rules (abort on USB drop)
+
+`safety_rules` in the config react to a device losing its connection while busy. Shipped rule: if the
+laser's USB link drops during a job, the printer print is cancelled and a red alert appears in the GUI
+(retried for ~7 s; if it still fails the alert says to do it manually). Unplugging an idle laser does nothing.
+Limits: a dropped link can't stop the *laser* itself; GRBL finishes its buffered moves (about a second)
+and the job is saved as interrupted. Only a physical e-stop cuts power instantly.
+
 ## Honest status / caveats
 
 * GRBL streaming, job persistence/resume, the printer driver and the GUI are tested against the

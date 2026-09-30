@@ -64,7 +64,7 @@ def create_app(config_path: str | None = None, config: dict | None = None) -> Fa
         await sock.accept()
         q = app.state.mgr.subscribe()
         try:
-            await sock.send_text(json.dumps({"type": "snapshot", "devices": app.state.mgr.snapshot()}))
+            await sock.send_text(json.dumps({"type": "snapshot", "devices": app.state.mgr.snapshot(), "alerts": app.state.mgr.alerts}))
             while True:
                 await sock.send_text(json.dumps(await q.get()))
         except (WebSocketDisconnect, RuntimeError):

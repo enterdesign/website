@@ -20,6 +20,10 @@ class GrblLaser(Device):
     config: port (default /dev/ttyUSB0 or a pyserial URL), baud, test_power_max, s_max
     """
 
+    @staticmethod
+    def is_busy(state: dict) -> bool:
+        return (state.get("job") or {}).get("state") in ("running", "paused")
+
     async def start(self) -> None:
         store = JobStore(self.ctx.data_dir / "jobs" / self.name)
         self.ctl = GrblController(

@@ -46,6 +46,11 @@ def normalise(status: dict) -> dict:
 class SdcpPrinter(Device):
     """config: host, port (3030), path (/websocket), poll (seconds)"""
 
+    @staticmethod
+    def is_busy(state: dict) -> bool:
+        return state.get("print_state") in ("printing", "paused", "preparing", "starting",
+                                            "pausing", "resuming")
+
     async def start(self) -> None:
         self.set_state(connected=False, print_state="offline")
         self._ws = None

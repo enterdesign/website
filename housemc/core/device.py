@@ -43,6 +43,11 @@ class Device:
         self.label = config.get("label", name)
         self.state: dict[str, Any] = {}
 
+    @staticmethod
+    def is_busy(state: dict) -> bool:
+        """True while the device is doing a job (used by safety rules)."""
+        return False
+
     async def start(self) -> None: ...
 
     async def stop(self) -> None: ...
