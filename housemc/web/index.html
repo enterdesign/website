@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HouseMC</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--fg:#1c2330;--mute:#667085;--line:#e3e6ec;--acc:#2563eb;--ok:#16a34a;--warn:#d97706;--bad:#dc2626}
+@media (prefers-color-scheme:dark){:root{--bg:#10141b;--card:#181e28;--fg:#e6e9ef;--mute:#8b95a7;--line:#2a3242;--acc:#5b8cff;--ok:#34d399;--warn:#fbbf24;--bad:#f87171}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif}
+header{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0}#conn{font-size:12px;color:var(--mute)}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;padding:16px;max-width:1400px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{font-size:15px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+.badge{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--fg)}
+.b-ok{background:var(--ok);color:#fff}.b-warn{background:var(--warn);color:#000}.b-bad{background:var(--bad);color:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+button,input,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+button{cursor:pointer}button:hover{border-color:var(--acc)}button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button.d{color:var(--bad)}button:disabled{opacity:.4;cursor:default}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+.mute{color:var(--mute);font-size:13px}.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:14px}.kv b{font-weight:500;color:var(--mute)}
+.jog{display:grid;grid-template-columns:repeat(3,44px);gap:4px}.jog button{padding:8px 0}
+.job{display:flex;justify-content:space-between;gap:6px;padding:6px 0;border-top:1px solid var(--line);font-size:13px;align-items:center}
+.err{color:var(--bad);font-size:13px}input[type=number]{width:84px}
+</style>
+</head>
+<body>
+<header><h1>HouseMC</h1><span id="conn">connecting…</span></header>
+<main id="main"></main>
+<script>
+const $main = document.getElementById('main'), cards = {};
+const h = (tag, a = {}, ...kids) => { const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(a)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : k === 'class' ? e.className = v : e.setAttribute(k, v);
+  kids.flat().forEach(c => e.append(c)); return e; };
+async function api(dev, action, params = {}) {
+  const r = await fetch(`/api/devices/${dev}/command`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action, params})});
+  const j = await r.json().catch(() => ({})); if (!r.ok) { alert(j.detail || r.statusText); return null; } return j.result;
+}
+const fmt = (v, d = 1) => v == null ? '–' : (+v).toFixed(d);
+const badge = (el, text, cls) => { el.textContent = text; el.className = 'badge ' + (cls || ''); };
+
+// ---- one builder per device kind: returns {el, update(state)} -------------------------------
+const builders = {
+  grbl(name, label) {
+    const st = h('span', {class: 'badge'}), pos = h('div', {class: 'mute'}), msg = h('div', {class: 'mute'});
+    const step = h('select', {}, [0.1, 1, 5, 10, 50].map(v => h('option', {value: v, ...(v == 10 ? {selected: ''} : {})}, v + ' mm')));
+    const feed = h('input', {type: 'number', value: 3000, step: 500});
+    const jog = (x, y) => () => api(name, 'jog', {x: x * step.value, y: y * step.value, feed: +feed.value});
+    const pad = h('div', {class: 'jog'},
+      h('span'), h('button', {onclick: jog(0, 1)}, '▲'), h('span'),
+      h('button', {onclick: jog(-1, 0)}, '◀'), h('button', {title: 'Set work origin here', onclick: () => api(name, 'set_origin')}, '⌖'), h('button', {onclick: jog(1, 0)}, '▶'),
+      h('span'), h('button', {onclick: jog(0, -1)}, '▼'), h('span'));
+    const active = h('div'), list = h('div'), rewind = h('input', {type: 'number', value: 0, min: 0, title: 'lines to repeat when resuming'});
+    const file = h('input', {type: 'file', accept: '.gcode,.nc,.txt,.gc,.ngc', onchange: async () => {
+      const f = file.files[0]; if (!f) return;
+      const r = await fetch(`/api/devices/${name}/upload?filename=${encodeURIComponent(f.name)}`, {method: 'POST', body: f});
+      if (!r.ok) alert((await r.json()).detail); file.value = ''; }});
+    const con = h('input', {placeholder: 'G-code…', style: 'flex:1', onkeydown: e => { if (e.key === 'Enter' && con.value) { api(name, 'send_line', {line: con.value}); con.value = ''; } }});
+    const el = h('div', {class: 'card'},
+      h('h2', {}, label, st), pos,
+      h('div', {class: 'row'}, pad, h('div', {}, h('div', {class: 'row'}, step), h('div', {class: 'row'}, 'F', feed))),
+      h('div', {class: 'row'},
+        h('button', {onclick: () => api(name, 'home')}, 'Home'), h('button', {onclick: () => api(name, 'unlock')}, 'Unlock'),
+        h('button', {onclick: () => api(name, 'goto', {x: 0, y: 0})}, 'Go to origin'),
+        h('button', {onclick: () => confirm('Fire laser at low power? Wear eye protection.') && api(name, 'laser_test', {power: 1})}, 'Laser dot'),
+        h('button', {onclick: () => api(name, 'laser_off')}, 'Laser off'), h('button', {class: 'd', onclick: () => api(name, 'reset')}, 'Reset')),
+      h('div', {class: 'row'}, con), msg,
+      h('hr'), h('div', {class: 'row'}, h('b', {}, 'Programs'), file), h('div', {class: 'mute'}, 'Export G-code from LaserGRBL (File → Save G-code) and upload it here. It is stored on the Pi, so an interrupted job can be resumed.'),
+      active, h('div', {class: 'row mute'}, 'Resume rewind:', rewind, 'lines'), list);
+    const runBtns = (j) => {
+      if (j.state === 'running') return [h('button', {onclick: () => api(name, 'job_pause')}, 'Pause'), h('button', {class: 'd', onclick: () => api(name, 'job_stop')}, 'Stop')];
+      if (j.state === 'paused') return [h('button', {class: 'p', onclick: () => api(name, 'job_resume')}, 'Continue'), h('button', {class: 'd', onclick: () => api(name, 'job_stop')}, 'Stop')];
+      return [];
+    };
+    return {el, update(s) {
+      const m = s.machine || {}, j = s.job;
+      badge(st, s.connected ? (m.state || '?') : 'Disconnected', !s.connected ? 'b-bad' : m.state === 'Alarm' ? 'b-bad' : m.state === 'Run' ? 'b-ok' : m.state === 'Hold' ? 'b-warn' : '');
+      pos.textContent = m.wpos ? `X ${fmt(m.wpos[0], 2)}   Y ${fmt(m.wpos[1], 2)}   Z ${fmt(m.wpos[2], 2)}` + (m.feed ? `   F${m.feed}` : '') : '';
+      msg.textContent = s.message || ''; 
+      active.replaceChildren(...(j && ['running', 'paused'].includes(j.state) ? [
+        h('div', {class: 'row'}, h('b', {}, j.name), h('span', {class: 'badge'}, j.state), h('span', {class: 'mute'}, `${j.acked}/${j.total} lines · ${j.percent}%`)),
+        h('div', {class: 'bar'}, h('i', {style: `width:${j.percent}%`})), h('div', {class: 'row'}, runBtns(j))] : []));
+      list.replaceChildren(...(s.jobs || []).map(x => {
+        const busy = ['running', 'paused'].includes(x.state), resumable = ['interrupted', 'error', 'cancelled'].includes(x.state);
+        return h('div', {class: 'job'}, h('div', {}, h('div', {}, x.name), h('div', {class: x.error ? 'err' : 'mute'}, `${x.state} · ${x.percent}%` + (x.error ? ` · ${x.error}` : ''))),
+          h('div', {class: 'row', style: 'margin:0'},
+            busy ? '' : h('button', {class: resumable ? 'p' : '', onclick: async () => { const r = await api(name, 'job_start', {job_id: x.id, rewind: +rewind.value}); if (r?.warnings?.length) alert(r.warnings.join('\n')); }}, resumable ? 'Resume from line ' + (x.acked + 1) : 'Start'),
+            resumable ? h('button', {onclick: () => confirm('Start from the beginning?') && api(name, 'job_start', {job_id: x.id, restart: true})}, 'Restart') : '',
+            busy ? '' : h('button', {class: 'd', onclick: () => confirm('Delete ' + x.name + '?') && api(name, 'job_delete', {job_id: x.id})}, '✕')));
+      }));
+    }};
+  },
+
+  sdcp(name, label) {
+    const st = h('span', {class: 'badge'}), bar = h('i'), kv = h('div', {class: 'kv'}), files = h('div');
+    const el = h('div', {class: 'card'}, h('h2', {}, label, st), h('div', {class: 'bar'}, bar), h('div', {class: 'mute', id: name + '-p'}), kv,
+      h('div', {class: 'row'},
+        h('button', {onclick: () => api(name, 'pause')}, 'Pause'), h('button', {class: 'p', onclick: () => api(name, 'resume')}, 'Resume'),
+        h('button', {class: 'd', onclick: () => confirm('Cancel the print?') && api(name, 'cancel')}, 'Cancel'),
+        h('button', {onclick: async () => { const l = await api(name, 'list_files'); if (l) files.replaceChildren(...l.map(f => h('div', {class: 'job'}, f.name, h('button', {onclick: () => confirm('Start ' + f.name + '?') && api(name, 'start', {filename: f.name})}, 'Print')))); }}, 'Files…')),
+      files);
+    const prog = el.querySelector('.mute');
+    return {el, update(s) {
+      badge(st, s.connected ? s.print_state : 'offline', !s.connected ? 'b-bad' : s.print_state === 'printing' ? 'b-ok' : s.print_state === 'paused' ? 'b-warn' : '');
+      bar.style.width = (s.progress || 0) + '%';
+      prog.textContent = s.filename ? `${s.filename} · layer ${s.layer}/${s.total_layers} · ${s.progress ?? 0}%` : (s.error_text || s.model || '');
+      const t = (a, b) => `${fmt(a)}° / ${fmt(b, 0)}°`;
+      kv.replaceChildren(...[['Nozzle', t(s.nozzle, s.nozzle_target)], ['Bed', t(s.bed, s.bed_target)], ['Chamber', t(s.chamber, s.chamber_target)]].flatMap(([k, v]) => [h('b', {}, k), h('span', {}, v)]));
+    }};
+  },
+
+  switch(name, label) {
+    const st = h('span', {class: 'badge'}), btn = h('button', {onclick: () => api(name, 'toggle')}, 'Toggle');
+    return {el: h('div', {class: 'card'}, h('h2', {}, label, st), btn), update(s) { badge(st, s.on ? 'ON' : 'off', s.on ? 'b-ok' : ''); btn.className = s.on ? 'p' : ''; }};
+  },
+
+  system(name, label) {
+    const kv = h('div', {class: 'kv'});
+    return {el: h('div', {class: 'card'}, h('h2', {}, label), kv), update(s) {
+      const up = s.uptime != null ? `${Math.floor(s.uptime / 86400)}d ${Math.floor(s.uptime % 86400 / 3600)}h` : '–';
+      kv.replaceChildren(...[['Host', s.hostname], ['CPU temp', s.cpu_temp != null ? s.cpu_temp + ' °C' : '–'], ['Load', s.load], ['Disk free', s.disk_free_gb + ' GB'], ['Uptime', up]].flatMap(([k, v]) => [h('b', {}, k), h('span', {}, v ?? '–')]));
+    }};
+  },
+};
+function generic(name, label) { const pre = h('pre', {class: 'mute'}); return {el: h('div', {class: 'card'}, h('h2', {}, label), pre), update(s) { pre.textContent = JSON.stringify(s, null, 1); }}; }
+
+function apply(name, info) {
+  if (!cards[name]) { cards[name] = (builders[info.kind] || generic)(name, info.label); $main.append(cards[name].el); }
+  cards[name].update(info.state);
+}
+const kinds = {};
+function connect() {
+  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  ws.onopen = () => document.getElementById('conn').textContent = 'live';
+  ws.onclose = () => { document.getElementById('conn').textContent = 'reconnecting…'; setTimeout(connect, 2000); };
+  ws.onmessage = e => { const m = JSON.parse(e.data);
+    if (m.type === 'snapshot') Object.entries(m.devices).forEach(([n, d]) => { kinds[n] = d; apply(n, d); });
+    else if (kinds[m.device]) apply(m.device, {...kinds[m.device], state: m.state}); };
+}
+connect();
+</script>
+</body>
+</html>

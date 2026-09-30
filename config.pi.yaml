@@ -1,0 +1,8 @@
+# Real hardware on the Raspberry Pi:  python -m housemc --config config.pi.yaml
+data_dir: /var/lib/housemc
+devices:
+  - {name: laser,   kind: grbl, label: "Sculpfun S9", port: /dev/ttyUSB0, baud: 115200}   # or /dev/serial/by-id/...
+  - {name: printer, kind: sdcp, label: "Elegoo Centauri Carbon", host: 192.168.1.50}      # printer's IP (reserve it in your router)
+  - {name: shed_light, kind: switch, label: "Shed lights", pin: 17, backend: gpiozero}
+  - {name: extractor,  kind: switch, label: "Laser fume extractor", pin: 27, backend: gpiozero}
+  - {name: pi, kind: system, label: "Raspberry Pi"}
