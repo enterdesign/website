@@ -9,7 +9,7 @@
 @media (prefers-color-scheme:dark){:root{--bg:#10141b;--card:#181e28;--fg:#e6e9ef;--mute:#8b95a7;--line:#2a3242;--acc:#5b8cff;--ok:#34d399;--warn:#fbbf24;--bad:#f87171}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif}
 header{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}
-h1{font-size:18px;margin:0}#conn{font-size:12px;color:var(--mute)}
+h1{font-size:18px;margin:0}#chips{display:flex;gap:8px;flex-wrap:wrap;flex:1;margin:0 16px}.chip{display:flex;align-items:center;gap:6px;font-size:13px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);background:var(--card)}.ico{display:inline-block;width:1.4em;text-align:center}.card h2{justify-content:flex-start;gap:6px}.card h2 .badge{margin-left:auto}.lv-ok{border-color:var(--ok)}.lv-busy{border-color:var(--acc)}.lv-warn{border-color:var(--warn)}.lv-bad{border-color:var(--bad)}.lv-off{opacity:.65}#conn{font-size:12px;color:var(--mute)}
 main{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;padding:16px;max-width:1400px;margin:auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
 .card h2{font-size:15px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
@@ -28,7 +28,7 @@ button.d{color:var(--bad)}button:disabled{opacity:.4;cursor:default}
 </style>
 </head>
 <body>
-<header><h1>HouseMC</h1><span id="conn">connecting…</span></header>
+<header><h1>HouseMC</h1><div id="chips"></div><span id="conn">connecting…</span></header>
 <div id="alerts"></div>
 <main id="main"></main>
 <script>
@@ -128,9 +128,46 @@ const builders = {
 };
 function generic(name, label) { const pre = h('pre', {class: 'mute'}); return {el: h('div', {class: 'card'}, h('h2', {}, label), pre), update(s) { pre.textContent = JSON.stringify(s, null, 1); }}; }
 
+// Status per device: icon + short text + level (ok/busy/warn/bad/off)
+const chips = {};
+function statusOf(kind, s) {
+  if (s.error && !s.connected && kind !== 'grbl' && kind !== 'sdcp') return ['⚠️', 'Error', 'bad'];
+  if (kind === 'grbl') {
+    if (!s.connected) return ['🔌', 'USB disconnected / powered off', 'bad'];
+    const m = (s.machine || {}).state, j = s.job;
+    if (m === 'Alarm') return ['🚨', 'Alarm', 'bad'];
+    if (j && j.state === 'paused' || m === 'Hold') return ['⏸️', 'Paused', 'warn'];
+    if (m === 'Run') return ['🔥', 'Working ' + (j ? j.percent + '%' : ''), 'busy'];
+    if (j && j.state === 'interrupted') return ['⚠️', 'Job interrupted', 'warn'];
+    return ['✅', 'Ready', 'ok'];
+  }
+  if (kind === 'sdcp') {
+    if (!s.connected) return ['🔌', 'Offline / powered off', 'bad'];
+    const p = s.print_state;
+    if (s.error) return ['🚨', 'Printer error ' + s.error, 'bad'];
+    if (p === 'printing' || p === 'preparing' || p === 'starting' || p === 'resuming') return ['🖨️', 'Printing ' + (s.progress ?? 0) + '%', 'busy'];
+    if (p === 'paused' || p === 'pausing') return ['⏸️', 'Paused', 'warn'];
+    return ['✅', 'Ready', 'ok'];
+  }
+  if (kind === 'switch') return s.on ? ['💡', 'ON', 'ok'] : ['⚫', 'off', 'off'];
+  if (kind === 'system') return s.cpu_temp > 75 ? ['🌡️', 'Hot ' + s.cpu_temp + '°C', 'warn'] : ['✅', 'OK', 'ok'];
+  return ['•', '', 'off'];
+}
+function setStatus(name, info) {
+  const [ico, text, lv] = statusOf(info.kind, info.state);
+  if (!chips[name]) {
+    chips[name] = h('span', {class: 'chip'}, h('span', {class: 'ico'}), h('b', {}, info.label), h('span', {class: 'mute'}));
+    document.getElementById('chips').append(chips[name]);
+    const t = cards[name].el.querySelector('h2'); t.prepend(h('span', {class: 'ico card-ico'}));
+  }
+  chips[name].className = 'chip lv-' + lv;
+  chips[name].children[0].textContent = ico; chips[name].children[2].textContent = text;
+  const ci = cards[name].el.querySelector('.card-ico'); ci.textContent = ico; ci.title = text;
+}
 function apply(name, info) {
   if (!cards[name]) { cards[name] = (builders[info.kind] || generic)(name, info.label); $main.append(cards[name].el); }
   cards[name].update(info.state);
+  setStatus(name, info);
 }
 const kinds = {};
 function showAlert(a) { const d = h('div', {}, new Date(a.time * 1000).toLocaleTimeString() + '  ' + a.text, h('button', {onclick: () => d.remove()}, 'dismiss')); document.getElementById('alerts').prepend(d); }
