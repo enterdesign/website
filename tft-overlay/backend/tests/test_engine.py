@@ -25,7 +25,7 @@ def feed(sess, **kw):
 
 
 def test_empty_state_uses_meta_prior(sess):
-    assert sess.recommended_id == "arcanist-reroll"  # najlepszy avg_place
+    assert sess.recommended_id == "arcanist-reroll"  # best avg_place
 
 
 def test_items_steer_early_recommendation(sess):
@@ -36,14 +36,14 @@ def test_items_steer_early_recommendation(sess):
 
 
 def test_late_board_beats_prior_and_hysteresis_then_switch(sess):
-    sess.select("encore-fast8")  # użytkownik jest w Encore
+    sess.select("encore-fast8")  # the user is on Encore
     feed(sess, stage="2-1", board=[unit("DA_Lucian19"), unit("DA_Rakan19")])
     assert sess.active_id == "encore-fast8"
-    # zmiana planów: rośnie Arcanist
+    # plans change: Arcanist is growing
     arc = [unit("DA_Malzahar19", 2), unit("DA_Annie19", 2), unit("DA_Karthus19"), unit("DA_Ekko19")]
     feed(sess, stage="3-2", board=arc)
     assert sess.ranking[0].comp_id == "arcanist-reroll"
-    assert sess.active_id == "encore-fast8"          # NIGDY nie zmieniamy sami
+    assert sess.active_id == "encore-fast8"          # we NEVER switch on our own
     hint = sess.switch_hint()
     assert hint and hint["to"] == "arcanist-reroll"
 
@@ -69,7 +69,7 @@ def test_shop_advice(sess):
     comp = sess.comps["arcanist-reroll"]
     s = advice.shop_advice(sess.state, comp, sess.static)
     assert s[0]["verdict"] == "buy" and s[1]["verdict"] == "maybe" and s[2]["verdict"] == "skip"
-    assert s[2]["affordable"] is False  # Briar kosztuje 5
+    assert s[2]["affordable"] is False  # Briar costs 5
 
 
 def test_item_craft_and_hold(sess):
@@ -82,4 +82,4 @@ def test_item_craft_and_hold(sess):
 def test_econ_tips(sess):
     feed(sess, stage="3-2", gold=48, level=5)
     texts = [t["text"] for t in advice.econ_advice(sess.state, sess.comps["arcanist-reroll"], sess.static)]
-    assert any("odsetek" in t for t in texts) and any("lvl 6" in t for t in texts)
+    assert any("interest" in t for t in texts) and any("level 6" in t for t in texts)

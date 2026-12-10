@@ -1,6 +1,6 @@
-// Most Overwolf GEP -> lokalny backend (ws://127.0.0.1:8765/ingest).
-// Nie interpretuje danych: przekazuje surowe obiekty, całą logikę ma backend.
-// Wymagane featury celowo NIE zawierają "augments": Riot zakazuje używania tych danych.
+// Bridge: Overwolf GEP -> local backend (ws://127.0.0.1:8765/ingest).
+// It does not interpret data: raw objects are forwarded, all logic lives in the backend.
+// The required features deliberately do NOT include "augments": Riot forbids using that data.
 const TFT_ID = 28164;
 const INGEST_URL = "ws://127.0.0.1:8765/ingest";
 const FEATURES = ["me", "match_info", "roster", "store", "board", "bench", "game_info"];
@@ -23,7 +23,7 @@ function connect() {
 
 function registerFeatures() {
   overwolf.games.events.setRequiredFeatures(FEATURES, (r) => {
-    if (!r.success) setTimeout(registerFeatures, 2000);   // GEP bywa niegotowe tuż po starcie gry
+    if (!r.success) setTimeout(registerFeatures, 2000);   // GEP may not be ready right after the game starts
     else requestInitialState();
   });
 }
@@ -40,7 +40,7 @@ overwolf.games.events.onNewEvents.addListener((e) => {
 });
 overwolf.games.events.onError.addListener((e) => console.warn("GEP error", e));
 
-// Okno overlay: otwieramy z grą, chowamy po jej zamknięciu.
+// Overlay window: opened with the game, closed when it exits.
 function openOverlay() {
   overwolf.windows.obtainDeclaredWindow("overlay", (r) => {
     if (!r.success) return;

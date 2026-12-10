@@ -22,7 +22,7 @@
     <Items {s} />
     <Econ {s} />
   {:else}
-    <p class="wait">Łączenie z backendem…</p>
+    <p class="wait">Connecting to the backend…</p>
   {/if}
   <Footer />
 </main>

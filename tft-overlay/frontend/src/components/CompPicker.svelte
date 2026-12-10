@@ -7,20 +7,20 @@
   const rows = $derived(s.comps.slice(0, 4));
 </script>
 
-<Section title="Komp">
+<Section title="Comp">
   {#snippet aside()}
-    {#if s.active}<button class="ghost" onclick={() => live.select(null)}>Odznacz</button>{/if}
+    {#if s.active}<button class="ghost" onclick={() => live.select(null)}>Clear</button>{/if}
   {/snippet}
 
   {#if s.switch_hint}
     <div class="note switch">
-      <div><b>{name(s.switch_hint.to)}</b> pasuje teraz lepiej <em>(+{s.switch_hint.gain} pkt)</em></div>
-      <button class="primary" onclick={() => live.select(s.switch_hint!.to)}>Przełącz</button>
+      <div><b>{name(s.switch_hint.to)}</b> fits better now <em>(+{s.switch_hint.gain} pts)</em></div>
+      <button class="primary" onclick={() => live.select(s.switch_hint!.to)}>Switch</button>
     </div>
   {:else if !s.active}
-    <div class="note">Nie wybrano kompa. Podpowiedzi idą według rekomendowanego: <b>{name(s.recommended)}</b>.</div>
+    <div class="note">No comp selected. Advice follows the recommended comp: <b>{name(s.recommended)}</b>.</div>
   {:else if s.active === s.recommended}
-    <div class="note ok">Wybrany komp jest też rekomendowany.</div>
+    <div class="note ok">Your selected comp is also the recommended one.</div>
   {/if}
 
   <ul>
@@ -30,13 +30,13 @@
         <div class="info">
           <div class="title"><strong>{c.name}</strong><span class="tier t{c.tier}">{c.tier}</span></div>
           <div class="sub">
-            {#if c.id === s.active}<span class="tag cur">obecna</span>{/if}
-            {#if c.id === s.recommended}<span class="tag star">★ rekomendowana</span>{/if}
+            {#if c.id === s.active}<span class="tag cur">current</span>{/if}
+            {#if c.id === s.recommended}<span class="tag star">★ recommended</span>{/if}
             <span class="why">{c.reasons.join(' · ')}</span>
           </div>
         </div>
         <button class={c.id === s.active ? 'chosen' : 'pick'} disabled={c.id === s.active} onclick={() => live.select(c.id)}>
-          {c.id === s.active ? 'Wybrany' : 'Wybierz'}
+          {c.id === s.active ? 'Selected' : 'Select'}
         </button>
       </li>
     {/each}

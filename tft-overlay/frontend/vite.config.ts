@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 
-// base './' i wynik w ../overwolf/ui: manifest ładuje ui/index.html z paczki aplikacji.
+// base './' and output in ../overwolf/ui: the manifest loads ui/index.html from the app package.
 export default defineConfig({
   plugins: [svelte()],
   base: './',

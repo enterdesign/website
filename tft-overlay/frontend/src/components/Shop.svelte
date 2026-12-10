@@ -3,11 +3,11 @@
   import Section from './Section.svelte';
   import Tile from './Tile.svelte';
   let { s }: { s: Snapshot } = $props();
-  const label = { buy: 'kup', maybe: 'może', skip: 'pomiń', sold: '' } as const;
+  const label = { buy: 'buy', maybe: 'maybe', skip: 'skip', sold: '' } as const;
   const best = $derived(s.shop.find((x) => x.verdict === 'buy' && x.unit));
 </script>
 
-<Section title="Sklep">
+<Section title="Shop">
   {#if s.shop.length}
     <div class="row">
       {#each s.shop as x (x.slot)}
@@ -21,7 +21,7 @@
         </div>
       {/each}
     </div>
-  {:else}<p class="hint">Sklep pojawi się po rozpoczęciu rundy.</p>{/if}
+  {:else}<p class="hint">The shop appears once a round starts.</p>{/if}
 </Section>
 
 <style>

@@ -5,12 +5,12 @@
   let { s }: { s: Snapshot } = $props();
 </script>
 
-<Section title="Itemy">
+<Section title="Items">
   {#if s.items.length}
     <ul>
       {#each s.items as t (t.item + t.unit)}
         <li>
-          <b class="k {t.kind}">{t.kind === 'craft' ? 'złóż' : 'trzymaj'}</b>
+          <b class="k {t.kind}">{t.kind === 'craft' ? 'craft' : 'hold'}</b>
           <div class="body">
             <div class="top"><strong>{s.catalog.items[t.item]?.name}</strong><span>→ {s.catalog.units[t.unit]?.name}</span></div>
             <div class="parts">
@@ -20,7 +20,7 @@
         </li>
       {/each}
     </ul>
-  {:else}<p class="hint">Brak komponentów pasujących do kompa.</p>{/if}
+  {:else}<p class="hint">No components match this comp.</p>{/if}
 </Section>
 
 <style>

@@ -17,7 +17,7 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 log = logging.getLogger("app")
 
 MAX_MSG = 256 * 1024
-DEBOUNCE = 0.06  # paczka zdarzeń GEP przychodzi kluczami po kolei: jeden snapshot na paczkę
+DEBOUNCE = 0.06  # GEP events arrive key by key: one snapshot per burst
 
 
 class Hub:

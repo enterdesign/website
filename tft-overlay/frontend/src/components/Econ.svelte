@@ -4,10 +4,10 @@
   let { s }: { s: Snapshot } = $props();
 </script>
 
-<Section title="Ekonomia">
+<Section title="Economy">
   {#if s.econ.length}
     <ul>{#each s.econ as t}<li class={t.tone}><i></i>{t.text}</li>{/each}</ul>
-  {:else}<p class="hint">Wskazówki pojawią się w trakcie meczu.</p>{/if}
+  {:else}<p class="hint">Tips appear during a match.</p>{/if}
 </Section>
 
 <style>

@@ -11,7 +11,7 @@ Role = Literal["carry", "core", "flex", "early"]
 class CompUnit(BaseModel):
     id: str
     role: Role = "core"
-    items: list[str] = Field(default_factory=list)  # docelowe gotowe itemy (BiS)
+    items: list[str] = Field(default_factory=list)  # target completed items (best in slot)
 
 
 class Comp(BaseModel):
@@ -22,7 +22,7 @@ class Comp(BaseModel):
     top4: float = 0.5
     pick_rate: float = 0.0
     playstyle: Literal["standard", "fast8", "reroll"] = "standard"
-    level_plan: dict[str, int] = Field(default_factory=dict)  # "4-1": 7
+    level_plan: dict[str, int] = Field(default_factory=dict)  # e.g. "4-1": 7
     units: list[CompUnit]
 
 
@@ -55,11 +55,11 @@ class GameState:
     xp_max: int = 0
     hp: int = 100
     rank: int = 0
-    streak: int = 0  # >0 seria wygranych, <0 przegranych
+    streak: int = 0  # >0 win streak, <0 loss streak
     shop: list[str | None] = field(default_factory=list)
     board: list[Unit] = field(default_factory=list)
     bench: list[Unit] = field(default_factory=list)
-    item_bench: dict[str, int] = field(default_factory=dict)  # lokalny gracz
+    item_bench: dict[str, int] = field(default_factory=dict)  # local player
 
     @property
     def stage_pos(self) -> float:

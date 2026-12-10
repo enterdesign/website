@@ -1,14 +1,23 @@
-"""Symulator meczu: wysyła do /ingest zdarzenia w formacie GEP (nazwy DA_*, JSON jako string).
+"""Match simulator: sends GEP-shaped events to /ingest (DA_* names, JSON as strings).
 
-Scenariusz: zaczynasz od itemów pod Encore, a po 3-2 plansza zaczyna układać Arcanist,
-więc aplikacja powinna zaproponować zmianę. Użycie:
-    python tools/simulate.py [--speed 1.0] [--url ws://127.0.0.1:8765/ingest]
+The scenario is generated from the loaded comps: the player starts with items and units for
+comp B, then the board gradually turns into comp A, so the app should suggest switching.
+Usage (from backend/):  python tools/simulate.py [--speed 1.0] [--url ws://127.0.0.1:8765/ingest]
 """
 import argparse
 import asyncio
 import json
+import sys
+from pathlib import Path
 
 import websockets
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from app.config import DATA_DIR  # noqa: E402
+from app.meta import load_comps  # noqa: E402
+from app.staticdata import load_static  # noqa: E402
+
+ME = "Player"
 
 
 def info(key, value):
@@ -16,24 +25,25 @@ def info(key, value):
                                         "value": value if isinstance(value, str) else json.dumps(value)}}
 
 
-def U(name, star=1, *items):
-    d = {"name": f"DA_{name}19", "level": str(star), "item_1": "", "item_2": "", "item_3": ""}
-    for i, it in enumerate(items, 1):
-        d[f"item_{i}"] = it
-    return d
+def U(uid, star=1):
+    return {"name": f"DA_{uid}17", "level": str(star), "item_1": "", "item_2": "", "item_3": ""}
 
 
-def cells(units, prefix="cell"):
-    return {f"{prefix}_{i}": u for i, u in enumerate(units)}
+def cells(units):
+    return {f"cell_{i}": u for i, u in enumerate(units)}
 
 
-def shop(*names):
-    return {f"slot_{i}": {"name": f"DA_{n}19" if n else ""} for i, n in enumerate(names, 1)}
+def shop(*ids):
+    return {f"slot_{i}": {"name": f"DA_{n}17" if n else ""} for i, n in enumerate(ids, 1)}
 
 
-def loose(**counts):
-    return [{"summoner": "Gracz", "tag_line": "PL", "bench_items": [
-        {"name": f"DA_Component_{k}", "count": v} for k, v in counts.items()]}]
+def loose(static, items):
+    parts: dict[str, int] = {}
+    for it in items:
+        for c in static.item(it).components:
+            parts[c] = parts.get(c, 0) + 1
+    return [{"summoner": ME, "tag_line": "EUW", "bench_items": [
+        {"name": f"DA_Component_{k}", "count": v} for k, v in parts.items()]}]
 
 
 def step(stage, gold, level, xp, hp, shop_, board, bench, items, outcome=None):
@@ -43,35 +53,42 @@ def step(stage, gold, level, xp, hp, shop_, board, bench, items, outcome=None):
             info("shop_pieces", shop(*shop_)), info("board_pieces", cells(board)),
             info("bench_pieces", cells(bench)), info("item_bench", items)]
     if outcome:
-        msgs.append(info("round_outcome", {"Gracz": {"outcome": outcome}}))
+        msgs.append(info("round_outcome", {ME: {"outcome": outcome}}))
     return msgs
 
 
-SCRIPT = [
-    step("2-1", 8, 3, 2, 100, ["Lucian", "Annie", "Varus", "Gragas", "Ekko"],
-         [U("Lucian")], [], loose(BFSword=1, SparringGloves=1, RecurveBow=1)),
-    step("2-5", 24, 4, 6, 92, ["Rakan", "Annie", "Ekko", "Illaoi", "Xayah"],
-         [U("Lucian"), U("Rakan")], [U("Annie")], loose(BFSword=1, SparringGloves=1, NeedlesslyLargeRod=1), "victory"),
-    step("3-2", 32, 6, 10, 84, ["Annie", "Malzahar", "Ekko", "Karthus", "Sett"],
-         [U("Lucian"), U("Rakan"), U("Annie", 2), U("Ekko")], [U("Malzahar")],
-         loose(NeedlesslyLargeRod=2, TearOfTheGoddess=1), "victory"),
-    step("4-1", 41, 7, 4, 76, ["Karthus", "Malzahar", "Annie", "Varus", "Briar"],
-         [U("Annie", 2), U("Ekko"), U("Malzahar", 2), U("Karthus"), U("Lucian")], [U("Varus")],
-         loose(TearOfTheGoddess=1, SparringGloves=1), "defeat"),
-]
+def build_script():
+    static = load_static(DATA_DIR, offline=True)
+    comps = load_comps(DATA_DIR)
+    a, b = comps[0], comps[1]
+    ids = lambda c, *roles: [u.id for u in c.units if u.role in roles]  # noqa: E731
+    bis = lambda c: [i for u in c.units for i in u.items]  # noqa: E731
+    ac, bc = ids(a, "core", "flex"), ids(b, "core", "flex")
+    a_carry, b_carry = ids(a, "carry")[0], ids(b, "carry")[0]
+    return [
+        step("2-1", 8, 3, 2, 100, [bc[0], ac[0], bc[1], ac[1], None],
+             [U(bc[0])], [], loose(static, bis(b)[:3])),
+        step("2-5", 24, 4, 6, 92, [bc[1], ac[0], bc[2], ac[2], b_carry],
+             [U(bc[0]), U(bc[1])], [U(ac[0])], loose(static, bis(b)[:2] + bis(a)[:1]), "victory"),
+        step("3-2", 32, 6, 10, 84, [ac[0], ac[1], bc[0], ac[2], a_carry],
+             [U(bc[0]), U(ac[0], 2), U(ac[1]), U(ac[2])], [U(a_carry)], loose(static, bis(a)[:3]), "victory"),
+        step("4-1", 41, 7, 4, 76, [ac[3], a_carry, ac[0], bc[1], None],
+             [U(ac[0], 2), U(ac[1]), U(ac[2]), U(a_carry, 2), U(ac[3])], [U(bc[0])],
+             loose(static, bis(a)[1:3]), "defeat"),
+    ]
 
 
 async def main(url, speed):
+    script = build_script()
     async with websockets.connect(url) as ws:
-        send = lambda m: ws.send(json.dumps(m))
+        send = lambda m: ws.send(json.dumps(m))  # noqa: E731
         await send({"kind": "event", "payload": {"name": "match_start", "data": ""}})
-        await send(info("summoner_name", "Gracz"))
-        await send({"kind": "event", "payload": {"name": "match_state", "data": ""}})
+        await send(info("summoner_name", ME))
         await send(info("match_state", {"in_progress": True}))
-        for msgs in SCRIPT:
+        for msgs in script:
             for m in msgs:
                 await send(m)
-            print("→", msgs[0]["payload"]["value"])
+            print("->", json.loads(msgs[0]["payload"]["value"])["stage"])
             await asyncio.sleep(4 / speed)
         await asyncio.sleep(1)
 

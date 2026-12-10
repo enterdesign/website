@@ -1,18 +1,23 @@
+import json
 import os
+from pathlib import Path
 
-os.environ["TFT_OFFLINE"] = "1"  # testy nie ruszają sieci
+os.environ["TFT_OFFLINE"] = "1"  # tests never touch the network
 
 import pytest
 
-from app.config import DATA_DIR
 from app.engine.session import Session
-from app.meta import load_comps
-from app.staticdata import demo
+from app.models import Comp
+from app.staticdata import from_compact
+
+FIX = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture()
 def sess():
-    return Session(demo(), load_comps(DATA_DIR))
+    static = from_compact(json.loads((FIX / "demo_static.json").read_text()), "demo")
+    comps = [Comp.model_validate(c) for c in json.loads((FIX / "demo_comps.json").read_text())["comps"]]
+    return Session(static, comps)
 
 
 def info(key, value):

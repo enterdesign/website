@@ -1,4 +1,4 @@
-"""Widok dla frontendu: jeden JSON opisujący wszystko, co UI ma pokazać."""
+"""Frontend view: one JSON document describing everything the UI shows."""
 from __future__ import annotations
 
 from .engine import advice

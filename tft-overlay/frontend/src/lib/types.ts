@@ -14,7 +14,7 @@ export interface CatalogItem { name: string; icon: string | null }
 
 export interface Snapshot {
   type: 'snapshot';
-  source: 'demo' | 'cdragon';
+  source: 'cdragon' | 'snapshot' | 'demo';
   ingest_connected: boolean;
   match: { in_match: boolean; stage: string; gold: number; level: number; xp: number; xp_max: number; hp: number; streak: number };
   active: string | null;

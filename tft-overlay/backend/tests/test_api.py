@@ -22,4 +22,4 @@ def test_ui_gets_snapshot_and_select(sess):
                     snap = json.loads(ui.receive_text())
                     if snap["match"]["gold"] == 33:
                         break
-            ui.send_text(json.dumps({"type": "select_comp", "id": "nope"}))  # ignorowane
+            ui.send_text(json.dumps({"type": "select_comp", "id": "nope"}))  # ignored

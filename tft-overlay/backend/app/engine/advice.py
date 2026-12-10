@@ -1,4 +1,4 @@
-"""Konkretne podpowiedzi dla wybranego (lub rekomendowanego) kompa."""
+"""Concrete advice for the selected (or recommended) comp."""
 from __future__ import annotations
 
 from collections import Counter
@@ -15,20 +15,20 @@ def shop_advice(state: GameState, comp: Comp, static: Static) -> list[dict]:
     out = []
     for slot, uid in enumerate(state.shop):
         if uid is None:
-            out.append({"slot": slot, "unit": None, "verdict": "sold", "reason": "kupione", "affordable": True})
+            out.append({"slot": slot, "unit": None, "verdict": "sold", "reason": "bought", "affordable": True})
             continue
         cost = static.unit(uid).cost
         role = roles.get(uid)
         if role in ("carry", "core"):
-            verdict, reason = "buy", "carry" if role == "carry" else "rdzeń"
+            verdict, reason = "buy", "carry" if role == "carry" else "core"
             if own.get(uid, 0) == 2:
                 reason = "→ 2★"
         elif role:
-            verdict, reason = "maybe", "opcja"
+            verdict, reason = "maybe", "flex"
         elif own.get(uid, 0) >= 2:
-            verdict, reason = "maybe", "para"
+            verdict, reason = "maybe", "pair"
         else:
-            verdict, reason = "skip", "poza"
+            verdict, reason = "skip", "off-comp"
         out.append({"slot": slot, "unit": uid, "verdict": verdict, "reason": reason,
                     "affordable": cost is None or cost <= state.gold})
     return out
@@ -53,7 +53,7 @@ def item_advice(state: GameState, comp: Comp, static: Static, limit: int = 3) ->
                 tips.append({"kind": "craft", "item": item, "parts": comps_, "unit": cu.id})
             else:
                 miss = [k for k, n in need.items() if parts[k] < n]
-                if len(miss) < len(need):  # mamy choć jeden komponent: trzymaj
+                if len(miss) < len(need):  # at least one component in hand: hold it
                     tips.append({"kind": "hold", "item": item, "parts": comps_, "unit": cu.id, "missing": miss})
     return tips[:limit]
 
@@ -64,27 +64,27 @@ def econ_advice(state: GameState, comp: Comp, static: Static) -> list[dict]:
     if gold < rules.INTEREST_STEP * rules.INTEREST_MAX:
         gap = (gold // rules.INTEREST_STEP + 1) * rules.INTEREST_STEP - gold
         if gap <= 3:
-            tips.append({"tone": "info", "text": f"Brakuje {gap} do odsetek (+{rules.interest(gold) + 1})"})
+            tips.append({"tone": "info", "text": f"{gap} gold to next interest (+{rules.interest(gold) + 1})"})
     plan = comp.level_plan or rules.DEFAULT_LEVEL_PLAN
     cur = state.stage_pos
     due = [(st, lv) for st, lv in plan.items() if parse_stage(st)[0] + (parse_stage(st)[1] - 1) / 7 <= cur]
     if due and state.level < max(lv for _, lv in due):
         st, lv = max(due, key=lambda x: x[1])
-        tips.append({"tone": "warn", "text": f"Plan: lvl {lv} na {st}, masz {state.level}"})
+        tips.append({"tone": "warn", "text": f"Plan: level {lv} by {st}, you are {state.level}"})
     else:
         nxt = [(st, lv) for st, lv in plan.items() if (st, lv) not in due]
         if nxt:
             st, lv = min(nxt, key=lambda x: parse_stage(x[0]))
-            tips.append({"tone": "info", "text": f"Następny cel: lvl {lv} na {st}"})
+            tips.append({"tone": "info", "text": f"Next target: level {lv} at {st}"})
     if state.hp <= 35 and major >= 4:
-        tips.append({"tone": "warn", "text": f"HP {state.hp}: rozważ roll-down"})
+        tips.append({"tone": "warn", "text": f"HP {state.hp}: consider rolling down"})
     if abs(state.streak) >= 3:
-        word = "wygranych" if state.streak > 0 else "przegranych"
-        tips.append({"tone": "info", "text": f"Seria {abs(state.streak)} {word}"})
+        word = "win" if state.streak > 0 else "loss"
+        tips.append({"tone": "info", "text": f"{abs(state.streak)} {word} streak"})
     carry = next((u for u in comp.units if u.role == "carry"), None)
     if carry and carry.id in static.units and static.unit(carry.id).cost:
         info = static.unit(carry.id)
         p = rules.hit_chance(state.level, info.cost, static.units_of_cost(info.cost))
         if p > 0:
-            tips.append({"tone": "info", "text": f"{info.name}: ~{round(p * 100)}% na rzut (lvl {state.level})"})
+            tips.append({"tone": "info", "text": f"{info.name}: ~{round(p * 100)}% per roll (level {state.level})"})
     return tips[:4]

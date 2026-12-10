@@ -24,7 +24,7 @@ class Live {
     ws.onerror = () => ws.close();
   }
 
-  /** Jedyna akcja użytkownika: wybór kompa (null = odznacz). */
+  /** The only user action: pick a comp (null = clear the selection). */
   select(id: string | null) {
     if (this.#ws?.readyState === WebSocket.OPEN) this.#ws.send(JSON.stringify({ type: 'select_comp', id }));
   }

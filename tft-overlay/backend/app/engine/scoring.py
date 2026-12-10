@@ -1,8 +1,8 @@
-"""Ocena dopasowania kompa do aktualnego stanu gry.
+"""How well a comp fits the current game state.
 
-score = w_board * board + w_items * items + w_prior * prior   (każdy składnik 0..1)
-Wagi zależą od etapu: na początku decyduje meta i itemy (jeszcze nic nie jest
-"zainwestowane"), później liczy się to, co faktycznie leży na planszy i ławce.
+score = w_board * board + w_items * items + w_prior * prior   (each term 0..1)
+Weights depend on the stage: early on the meta prior and items decide (nothing is
+invested yet), later what is actually on the board and bench matters most.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from ..staticdata import Static
 
 ROLE_WEIGHT = {"carry": 4.0, "core": 2.5, "flex": 1.0, "early": 1.0}
 STAR_COPIES = {1: 1, 2: 3, 3: 9}
-PROGRESS = {0: 0.0, 1: 0.45, 2: 0.7}  # >=3 kopii-równoważników = 1.0
+PROGRESS = {0: 0.0, 1: 0.45, 2: 0.7}  # >=3 copy-equivalents = 1.0
 
 
 def clamp(x: float, lo: float = 0.0, hi: float = 1.0) -> float:
@@ -38,13 +38,13 @@ def prior(comp: Comp) -> float:
 
 
 def owned_items(state: GameState) -> tuple[Counter, Counter]:
-    """(gotowe itemy założone na jednostkach, itemy luzem na ławce itemów)."""
+    """(completed items worn by units, loose items on the item bench)."""
     on_units: Counter = Counter(i for u in state.units() for i in u.items)
     return on_units, Counter(state.item_bench)
 
 
 def items_progress(comp: Comp, state: GameState, static: Static) -> tuple[float, int, int]:
-    """Zwraca (0..1, ile BiS ukończonych, ile BiS w sumie)."""
+    """Returns (0..1 progress, BiS items finished, BiS items total)."""
     on_units, loose = owned_items(state)
     parts = Counter({k: v for k, v in loose.items() if static.is_component(k)})
     wearers = {(u.id, i) for u in state.units() for i in u.items}
@@ -57,7 +57,7 @@ def items_progress(comp: Comp, state: GameState, static: Static) -> tuple[float,
                 score += 1.0
                 done += 1
             elif on_units.get(item, 0) > 0:
-                score += 0.4  # złożony, ale na innej jednostce
+                score += 0.4  # crafted, but worn by another unit
             else:
                 need = Counter(static.item(item).components)
                 have = sum(min(parts[k], n) for k, n in need.items())
@@ -103,11 +103,11 @@ def reasons(cs: CompScore, comp: Comp) -> list[str]:
     got = sum(1 for u in core if u.id in cs.have)
     out = []
     if got:
-        out.append(f"masz {got}/{len(core)} rdzenia")
+        out.append(f"{got}/{len(core)} core units")
     if cs.items_total and cs.items_done:
-        out.append(f"{cs.items_done}/{cs.items_total} itemów BiS")
+        out.append(f"{cs.items_done}/{cs.items_total} BiS items")
     elif cs.items > 0.3:
-        out.append("pasujące komponenty")
+        out.append("matching components")
     if not out:
-        out.append(f"meta: śr. miejsce {comp.avg_place:.2f}")
+        out.append(f"meta: avg place {comp.avg_place:.2f}")
     return out[:2]

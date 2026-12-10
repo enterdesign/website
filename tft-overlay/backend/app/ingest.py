@@ -1,10 +1,10 @@
-"""Zdarzenia Overwolf GEP -> GameState.
+"""Overwolf GEP events -> GameState.
 
-Aplikacja Overwolf przesyła surowe obiekty bez przetwarzania:
-  {"kind":"info","payload":{...}}   onInfoUpdates2 (forma płaska lub zagnieżdżona)
+The Overwolf app forwards raw objects without processing:
+  {"kind":"info","payload":{...}}     onInfoUpdates2 (flat or nested form)
   {"kind":"event","payload":{"name":..,"data":..}}
-  {"kind":"snapshot","payload":{...}} wynik getInfo po starcie
-Reducer rozpoznaje dane po KLUCZU (gold, shop_pieces, ...), bo klucze są unikalne.
+  {"kind":"snapshot","payload":{...}} result of getInfo after start-up
+The reducer recognises data by KEY (gold, shop_pieces, ...) because keys are unique.
 """
 from __future__ import annotations
 

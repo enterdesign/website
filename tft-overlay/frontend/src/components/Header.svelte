@@ -4,7 +4,7 @@
   const interest = $derived(Math.min(Math.floor(m.gold / 10), 5));
   const xp = $derived(m.xp_max ? Math.min(100, (m.xp / m.xp_max) * 100) : 0);
 
-  // Okno Overwolf nie ma ramki: nagłówek służy do przeciągania.
+  // The Overwolf window is frameless: the header doubles as the drag handle.
   function drag() {
     const ow = (window as any).overwolf;
     ow?.windows.getCurrentWindow((r: any) => ow.windows.dragMove(r.window.id));
@@ -13,14 +13,14 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="head" onmousedown={drag}>
-  <div class="stage"><small>Etap</small><strong>{m.in_match ? m.stage : '–'}</strong></div>
-  <div class="stat"><small>Złoto</small>
-    <strong class="gold">{m.gold}</strong><em>+{interest} odsetek</em></div>
-  <div class="stat"><small>Poziom {m.level}</small>
+  <div class="stage"><small>Stage</small><strong>{m.in_match ? m.stage : '–'}</strong></div>
+  <div class="stat"><small>Gold</small>
+    <strong class="gold">{m.gold}</strong><em>+{interest} interest</em></div>
+  <div class="stat"><small>Level {m.level}</small>
     <div class="bar"><i style="width:{xp}%"></i></div><em>{m.xp}/{m.xp_max} XP</em></div>
   <div class="stat"><small>HP</small>
     <strong class:low={m.hp <= 35}>{m.hp}</strong>
-    <em>{m.streak > 1 ? `seria +${m.streak}` : m.streak < -1 ? `seria ${m.streak}` : ' '}</em></div>
+    <em>{m.streak > 1 ? `streak +${m.streak}` : m.streak < -1 ? `streak ${m.streak}` : ' '}</em></div>
 </div>
 
 <style>

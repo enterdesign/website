@@ -1,38 +1,39 @@
-# TFT Overlay (szkielet)
+# TFT Overlay (skeleton)
 
-Overlay, który tylko podpowiada: wybór kompa i wszystkie kliknięcia w grze robi gracz.
-Dane o grze pochodzą wyłącznie z oficjalnych zdarzeń Overwolf GEP (bez screenów, bez ingerencji w grę).
-**Augmenty są celowo pominięte**: Riot zabrania ich wyświetlania w aplikacjach zewnętrznych.
+An overlay that only **suggests**: picking a comp and every click in the game is done by the player.
+Game data comes exclusively from official Overwolf Game Events (GEP): no screen reading and no
+interference with the game process.
+**Augments are deliberately left out**: Riot forbids showing augment data in third-party apps.
 
 ```
-Overwolf (background.js) --ws /ingest--> backend (FastAPI) --ws /ui--> frontend (Svelte, okno Overwolf)
-        zdarzenia GEP                  stan + silnik rekomendacji       <-- {"type":"select_comp","id":..}
+Overwolf (background.js) --ws /ingest--> backend (FastAPI) --ws /ui--> frontend (Svelte, Overwolf window)
+        GEP events                      state + recommendation engine   <-- {"type":"select_comp","id":..}
 ```
 
-## Uruchomienie (dev, bez gry)
+## Running (dev, no game needed)
 
 ```bash
 cd backend && python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-TFT_OFFLINE=1 .venv/bin/python -m app            # 127.0.0.1:8765
-.venv/bin/python tools/simulate.py               # sztuczny mecz
-cd ../frontend && npm install && npm run dev     # http://localhost:5173
-.venv/bin/python -m pytest                       # testy backendu (w backend/)
+.venv/bin/python -m app                           # 127.0.0.1:8765 (TFT_OFFLINE=1 skips the data download)
+.venv/bin/python tools/simulate.py                # fake match, built from the loaded comps
+cd ../frontend && npm install && npm run dev      # http://localhost:5173
+cd ../backend && .venv/bin/python -m pytest       # backend tests
 ```
 
-`npm run build` zapisuje UI do `overwolf/ui/`, skąd ładuje go `manifest.json`.
-Aplikację Overwolf ładujesz w trybie developerskim (Settings → Support → Development options → Load unpacked extension → katalog `overwolf/`).
+`npm run build` writes the UI to `overwolf/ui/`, which `manifest.json` loads.
+Load the app in Overwolf as an unpacked extension (Settings -> Support -> Development options -> Load unpacked extension -> the `overwolf/` folder).
 
-## Zasady działania silnika
-- **Wybór kompa należy do użytkownika.** Backend nigdy sam nie zmienia `active`. Gdy lepszy jest inny komp, UI pokazuje „Przełącz”.
-- **Rekomendacja jest stabilna** (histereza: przewaga ≥ 7 pkt przez 2 rundy albo ≥ 14 pkt od razu).
-- **Podpowiedzi** (sklep, itemy, ekonomia) liczone są względem wybranego kompa, a gdy nic nie wybrano, względem rekomendowanego (oznaczone jako „tymczasowo”).
-- **Scoring** = waga_board·plansza + waga_items·itemy + waga_prior·meta; na początku meczu liczy się meta i komponenty, później to, co leży na planszy (`engine/scoring.py`).
+## How the engine behaves
+- **The user owns the selection.** The backend never changes `active` by itself. When another comp fits better, the UI offers a "Switch" button.
+- **The recommendation is sticky** (hysteresis: lead of >= 7 points for 2 rounds, or >= 14 points at once).
+- **Advice** (shop, items, economy) is computed for the selected comp, or for the recommended one when nothing is selected (shown as "provisional").
+- **Scoring** = w_board * board + w_items * items + w_prior * meta. Early in a match the meta and loose components dominate; later what is on the board and bench does (`engine/scoring.py`).
 
-## Dane
-- `data/comps.json` (docelowo z pipeline'u meta) albo `data/comps.demo.json`.
-- Dane statyczne z Community Dragon (cache w `data/cache`), a gdy host niedostępny, `data/demo_static.json` (placeholder, UI pokazuje „DANE DEMO”).
+## Data
+- Champions, costs, icons and item recipes: Community Dragon (`cdragon/tft/en_us.json`), cached in `data/cache/`. The live set is detected automatically. If the host is unreachable, `data/static_snapshot.json` (a real but possibly stale snapshot) is used and the UI shows "OFFLINE DATA".
+- Comps: `data/comps.json` (future output of the meta pipeline), otherwise `data/comps.sample.json`: **sample comps built from real units, not real meta**.
 
-## Nieweryfikowane (nie dało się sprawdzić bez Overwolfa / sieci)
-- Kształt payloadów `onInfoUpdates2` (reducer przyjmuje formę płaską i zagnieżdżoną), manifest i hotkey.
-- Struktura JSON-a Community Dragon w `staticdata.from_cdragon`.
-- `rules.SHOP_ODDS` i `DEFAULT_LEVEL_PLAN`: wartości z pamięci, do sprawdzenia po patchu.
+## Not verified yet (needs Overwolf / a running game)
+- Exact payload shape of `onInfoUpdates2` (the reducer accepts both flat and nested forms), the manifest and the hotkey.
+- `rules.SHOP_ODDS` and `DEFAULT_LEVEL_PLAN` are written from memory: check them after each patch.
+- The frontend has only been viewed in a regular browser against the simulator, not inside an Overwolf window.

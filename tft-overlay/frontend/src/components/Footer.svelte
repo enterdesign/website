@@ -1,15 +1,15 @@
 <script lang="ts">
   import { live } from '../lib/live.svelte';
   const s = $derived(live.snap);
-  const status = $derived(!live.online ? ['bad', 'Brak połączenia z backendem'] :
-    !s?.ingest_connected ? ['warn', 'Czekam na Overwolf'] :
-    !s.match.in_match ? ['warn', 'Czekam na mecz TFT'] : ['ok', 'Połączono z grą']);
+  const status = $derived(!live.online ? ['bad', 'Backend unreachable'] :
+    !s?.ingest_connected ? ['warn', 'Waiting for Overwolf'] :
+    !s.match.in_match ? ['warn', 'Waiting for a TFT match'] : ['ok', 'Connected to the game']);
 </script>
 
 <footer>
   <span class="st {status[0]}"><i></i>{status[1]}</span>
-  {#if s?.source === 'demo'}<span class="demo" title="Dane postaci i itemów to placeholder">DANE DEMO</span>{/if}
-  <span class="key">Ctrl+Shift+T ukrywa</span>
+  {#if s && s.source !== 'cdragon'}<span class="demo" title="Using a bundled data snapshot: champions and items may be outdated">OFFLINE DATA</span>{/if}
+  <span class="key">Ctrl+Shift+T hides</span>
 </footer>
 
 <style>

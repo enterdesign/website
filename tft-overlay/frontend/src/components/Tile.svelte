@@ -8,7 +8,7 @@
 
 <div class="tile" class:dim style="--s:{size}px; --cc: var(--c{cost || 1})" data-ring={ring}>
   {#if unit?.icon}<img src={unit.icon} alt={unit.name} draggable="false" />{:else}<span>{initials}</span>{/if}
-  {#if star > 0}<i class="stars" aria-label="{star} gwiazdki">{'★'.repeat(star)}</i>{/if}
+  {#if star > 0}<i class="stars" aria-label="{star}-star">{'★'.repeat(star)}</i>{/if}
 </div>
 
 <style>

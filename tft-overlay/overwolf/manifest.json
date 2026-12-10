@@ -8,7 +8,7 @@
     "author": "dev",
     "icon": "icons/icon.png",
     "icon_gray": "icons/icon_gray.png",
-    "description": "Lokalny overlay z rekomendacjami komp dla TFT. Tylko podpowiada, nie wykonuje akcji."
+    "description": "Local TFT overlay with comp recommendations. It only suggests; it never acts."
   },
   "permissions": ["GameInfo", "Hotkeys"],
   "data": {
@@ -33,7 +33,7 @@
     "game_events": [28164],
     "hotkeys": {
       "toggle_overlay": {
-        "title": "Pokaż / ukryj overlay",
+        "title": "Show / hide overlay",
         "action-type": "custom",
         "default": "Ctrl+Shift+T"
       }

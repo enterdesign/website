@@ -1,9 +1,9 @@
-"""Stan sesji: wybór użytkownika + stabilna rekomendacja.
+"""Session state: the user's selection + a stable recommendation.
 
-Zasady:
-- aplikacja NIGDY sama nie zmienia wybranego kompa (`active_id` ustawia tylko użytkownik),
-- rekomendacja zmienia się z histerezą, żeby nie skakała co rundę,
-- podpowiedzi liczone są względem wybranego kompa, a gdy nic nie wybrano, względem rekomendowanego.
+Rules:
+- the app NEVER changes the selected comp itself (`active_id` is set only by the user),
+- the recommendation changes with hysteresis so it does not flip every round,
+- advice is computed for the selected comp, or for the recommended one if none is selected.
 """
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ from ..models import Comp, GameState
 from ..staticdata import Static
 from .scoring import CompScore, score_all
 
-MARGIN = 0.07        # minimalna przewaga, żeby w ogóle rozważyć zmianę
-CONFIRM_STAGES = 2   # tyle różnych rund przewaga musi się utrzymać (lub 2×MARGIN od razu)
+MARGIN = 0.07        # minimum lead before a change is even considered
+CONFIRM_STAGES = 2   # rounds the lead must persist (or 2x MARGIN to switch at once)
 
 
 class Session:
@@ -29,10 +29,10 @@ class Session:
         self._stages: set[str] = set()
         self.evaluate()
 
-    # --- wejścia ---
+    # --- inputs ---
     def ingest(self, msg: dict) -> bool:
         changed = apply(self.state, msg)
-        if self.state.match_epoch != self._epoch:  # nowy mecz: wybór i rekomendacja od zera
+        if self.state.match_epoch != self._epoch:  # new match: selection and recommendation start over
             self._epoch = self.state.match_epoch
             self.active_id = self.recommended_id = self._challenger = None
         if changed:
@@ -45,7 +45,7 @@ class Session:
         self.active_id = comp_id
         return True
 
-    # --- ocena ---
+    # --- evaluation ---
     def evaluate(self) -> None:
         self.ranking = score_all(list(self.comps.values()), self.state, self.static)
         if not self.ranking:
@@ -73,7 +73,7 @@ class Session:
     def _promote(self, comp_id: str) -> None:
         self.recommended_id, self._challenger, self._stages = comp_id, None, set()
 
-    # --- widok ---
+    # --- view ---
     @property
     def basis_id(self) -> str | None:
         return self.active_id or self.recommended_id

@@ -1,10 +1,10 @@
-"""Nazwy wewnętrzne z Overwolf GEP -> jedno kanoniczne id.
+"""Overwolf GEP internal names -> one canonical id.
 
-GEP:        DA_Varus19, DA_18_Varus, DA_Component_BFSword, TFT_Item_BFSword
+GEP:              DA_Varus19, DA_18_Varus, DA_Component_BFSword, TFT_Item_BFSword
 Community Dragon: TFT17_Varus, TFT_Item_BFSword
-Wszystko sprowadzamy do małych liter bez prefiksów i numeru setu: "varus", "bfsword".
-Numer setu siedzi w nazwie (Varus19 / 18_Varus), więc normalizacja jest potrzebna,
-nawet jeśli sama nazwa postaci się nie zmienia.
+Everything is reduced to lowercase without prefixes or set number: "varus", "bfsword".
+The set number lives inside the raw name (Varus19 / 18_Varus), so normalisation is needed
+even though the champion name itself stays the same.
 """
 import re
 
