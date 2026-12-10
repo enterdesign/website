@@ -203,7 +203,7 @@ const STEPS = [
 ];
 const card = $('#card'), cardN = $('#card-n'), cardT = $('#card-title'), cardX = $('#card-text'), cardD = $('#card-data');
 const rail = [...document.querySelectorAll('#rail li')];
-const intro = $('#intro'), gcode = $('#gcode'), gauge = $('#gauge'), needle = $('#needle');
+const railEl = $('#rail'), intro = $('#intro'), gcode = $('#gcode'), gauge = $('#gauge'), needle = $('#needle');
 const tests = [...document.querySelectorAll('#tests li')];
 { const ticks = $('#ticks'); let s = ''; for (let i = 0; i <= 10; i++) { const a = (-120 + i * 24) * Math.PI / 180, x1 = 100 + Math.sin(a) * 74, y1 = 100 - Math.cos(a) * 74, x2 = 100 + Math.sin(a) * 84, y2 = 100 - Math.cos(a) * 84; s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`; } ticks.innerHTML = s; }
 let shownPhase = -1;
@@ -246,6 +246,8 @@ function update(p, dt) {
   intro.style.opacity = String(1 - sstep(0.035, 0.1, p)); intro.style.visibility = p > 0.11 ? 'hidden' : 'visible';
   card.style.opacity = String(sstep(0.07, 0.12, p));
   card.style.pointerEvents = p < 0.1 ? 'none' : 'auto';
+  railEl.style.opacity = String(sstep(0.08, 0.13, p)); railEl.style.pointerEvents = p < 0.1 ? 'none' : 'auto';
+  setOffset(p);
   gcode.style.opacity = String(sstep(0.1, 0.15, p));
   gauge.classList.toggle('on', ph === 4);
 
@@ -342,11 +344,17 @@ function update(p, dt) {
   renderer.render(scene, camera);
 }
 
+let vw = 1, vh = 1, lastOff = null;
+function setOffset(p) {
+  if (vw <= 900) { if (lastOff !== 0) { camera.clearViewOffset(); camera.updateProjectionMatrix(); lastOff = 0; } return; }
+  const y = Math.round(vh * lerp(-0.27, 0.07, sstep(0.05, 0.13, p)));
+  if (y === lastOff) return; lastOff = y;
+  camera.setViewOffset(vw, vh, 0, y, vw, vh); camera.updateProjectionMatrix();
+}
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 1 ? 58 : 30;
-  if (w > 900) camera.setViewOffset(w, h, -w * 0.09, 0, w, h); else camera.clearViewOffset();
-  camera.updateProjectionMatrix();
+  vw = w; vh = h; lastOff = null; camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(stage); resize();
 new IntersectionObserver((e) => { visible = e[0].isIntersecting; }, { threshold: 0 }).observe(story);
