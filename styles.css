@@ -132,8 +132,8 @@ input[type=range]::-moz-range-thumb{width:14px;height:26px;background:var(--acce
 .spec td{color:var(--text2)}
 .spec .num{text-align:right;font-family:var(--font-note);font-size:var(--step--1);color:var(--text);white-space:nowrap;padding-right:0}
 .spec tbody tr{transition:background .2s,box-shadow .2s}
-.spec tbody tr:hover{background:var(--tile);box-shadow:inset 3px 0 0 var(--accent)}
-.spec tbody tr:hover th{padding-left:.9rem}
+.spec tbody tr:hover{background:var(--tile)}
+.spec tbody tr:hover th{padding-left:.9rem;color:var(--accent)}
 .spec tbody th{transition:padding .2s}
 
 .bore{border:1px solid var(--line-strong);background:var(--tile);padding:1.25rem;display:flex;flex-direction:column;gap:1rem}
