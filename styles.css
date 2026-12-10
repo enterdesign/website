@@ -96,7 +96,7 @@ p{margin:0}
   position:absolute;right:clamp(1rem,3vw,2.5rem);top:50%;transform:translateY(-50%);list-style:none;margin:0;padding:0 0 0 1.4rem;
   display:grid;justify-items:start;gap:1.1rem;border-left:1px solid var(--line-strong);z-index:2;
 }
-.rail li{position:relative;background:rgba(13,34,54,.8);padding:.1rem .45rem;margin-left:-.45rem;font:400 var(--step--1) var(--font-note);color:var(--text2);transition:color .3s}
+.rail li{position:relative;background:rgba(13,34,54,.8);padding:.3rem .7rem;margin-left:-.7rem;font:400 var(--step--1) var(--font-note);color:var(--text2);transition:color .3s}
 .rail li::before{content:"";position:absolute;left:-1.4rem;top:.55em;width:9px;height:9px;transform:translateX(-50%);background:var(--bg);border:1px solid var(--line-strong);transition:background .3s,border-color .3s}
 .rail li.past::before{border-color:var(--accent)}
 .rail li.on{color:var(--text)}
