@@ -29,7 +29,7 @@
   </a>
   <nav aria-label="Main">
     <a href="#products">Products</a>
-    <a href="#process">Process</a>
+    <a href="#story">How it is made</a>
     <a href="#about">About</a>
     <a href="#contact">Contact</a>
   </nav>
@@ -38,71 +38,42 @@
 
 <main id="main">
 
-<!-- HERO -->
-<section class="hero" id="hero" aria-labelledby="hero-title">
-  <div class="hero-pin">
-    <div class="hero-copy">
-      <h1 id="hero-title">Hydraulic cylinders, built in Leitrim since&nbsp;1972.</h1>
+<!-- STORY: a cylinder being made -->
+<section class="story" id="story" aria-label="How an Olimotion hydraulic cylinder is made">
+  <div class="stage">
+    <canvas id="gl" aria-hidden="true"></canvas>
+
+    <div class="intro" id="intro">
+      <h1>Hydraulic cylinders, built in Leitrim since&nbsp;1972.</h1>
       <p class="lead">A family-run workshop in Mohill. We design, machine, assemble and test standard and custom cylinders for customers around the world, and drill deep holes from 2 mm to 100 mm.</p>
       <div class="actions">
         <a class="btn" href="mailto:info@olimotion.com?subject=Quote%20request">Request a quote</a>
         <a class="link" href="#products">See what we make</a>
       </div>
+      <p class="scroll-hint">Scroll to watch one being made</p>
     </div>
 
-    <figure class="sheet" aria-labelledby="fig-cap">
-      <svg id="cyl" viewBox="0 0 1200 400" role="img" aria-label="Cross-section of a double-acting hydraulic cylinder. The piston and rod extend as you scroll or move the stroke slider.">
-        <defs>
-          <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <line x1="0" y1="0" x2="0" y2="8" stroke="#7fb8e8" stroke-opacity=".35" stroke-width="1.4"/>
-          </pattern>
-        </defs>
+    <div class="card" id="card" aria-live="polite">
+      <p class="card-n" id="card-n">1 / 5</p>
+      <h2 id="card-title">Design</h2>
+      <p id="card-text"></p>
+      <p class="card-data" id="card-data"></p>
+    </div>
 
-        <!-- barrel walls and caps -->
-        <g class="draw" fill="url(#hatch)" stroke="#7fb8e8" stroke-width="2">
-          <rect pathLength="1" x="136" y="110" width="488" height="14"/>
-          <rect pathLength="1" x="136" y="276" width="488" height="14"/>
-          <rect pathLength="1" x="112" y="96" width="24" height="208"/>
-          <rect pathLength="1" x="624" y="96" width="24" height="93"/>
-          <rect pathLength="1" x="624" y="211" width="24" height="93"/>
-          <rect pathLength="1" x="212" y="84" width="34" height="26"/>
-          <rect pathLength="1" x="520" y="84" width="34" height="26"/>
-        </g>
+    <ol class="rail" id="rail" aria-hidden="true">
+      <li>Design</li><li>Turning</li><li>Deep hole drilling</li><li>Assembly</li><li>Testing</li>
+    </ol>
 
-        <!-- oil chamber (pressurised side) -->
-        <rect id="chamber" x="136" y="124" width="14" height="152" fill="#ff6a1a" fill-opacity=".3"/>
-        <path id="drop" d="M0 -22c9 13 16 22 16 33a16 16 0 0 1-32 0c0-11 7-20 16-33z" fill="#ff6a1a" transform="translate(240 200)"/>
+    <pre class="gcode" id="gcode" aria-hidden="true"></pre>
 
-        <!-- piston + rod -->
-        <g id="mover">
-          <rect id="piston" x="0" y="126" width="28" height="148" fill="#e9f1f7" stroke="#0d2236" stroke-width="2"/>
-          <rect id="rod" x="28" y="189" width="560" height="22" fill="#ff6a1a"/>
-          <g id="eye">
-            <circle cx="588" cy="200" r="26" fill="#0d2236" stroke="#ff6a1a" stroke-width="9"/>
-            <circle cx="588" cy="200" r="7" fill="#ff6a1a"/>
-          </g>
-        </g>
-
-        <!-- dimension line -->
-        <g id="dim" stroke="#9bb7cc" stroke-width="1.5" fill="none">
-          <line id="ext0" x1="150" y1="304" x2="150" y2="356" stroke-dasharray="4 4"/>
-          <line id="ext1" x1="150" y1="304" x2="150" y2="356" stroke-dasharray="4 4"/>
-          <line id="dimline" x1="150" y1="346" x2="150" y2="346"/>
-          <path id="tick0" d="M150 338v16"/>
-          <path id="tick1" d="M150 338v16"/>
-        </g>
-        <text id="dimtext" x="160" y="378" class="svg-note">STROKE 0 mm</text>
+    <div class="gauge" id="gauge" aria-hidden="true">
+      <svg viewBox="0 0 200 118">
+        <path d="M20 100A80 80 0 0 1 180 100" fill="none" stroke-width="2"/>
+        <g id="ticks" stroke-width="2"></g>
+        <g id="needle"><line x1="100" y1="100" x2="100" y2="34" stroke-width="3"/><circle cx="100" cy="100" r="6"/></g>
       </svg>
-
-      <figcaption id="fig-cap">
-        <span class="fig-label">Fig. 1, double-acting cylinder, schematic</span>
-        <label class="stroke">
-          <span>Stroke</span>
-          <input id="stroke" type="range" min="0" max="400" step="1" value="0" aria-describedby="fig-cap">
-          <output id="stroke-out" for="stroke">0 mm</output>
-        </label>
-      </figcaption>
-    </figure>
+      <ul id="tests"><li>Pressure</li><li>Leakage</li><li>Durability</li></ul>
+    </div>
   </div>
 </section>
 
@@ -144,49 +115,7 @@
           </tr>
         </tbody>
       </table>
-
-      <aside class="bore" aria-labelledby="bore-title">
-        <h3 id="bore-title">Gun drilling diameter</h3>
-        <div class="bore-view" aria-hidden="true">
-          <div class="bore-frame"><span id="bore-hole"></span></div>
-        </div>
-        <label class="stroke">
-          <span class="sr">Hole diameter</span>
-          <input id="bore" type="range" min="2" max="100" step="1" value="40">
-          <output id="bore-out" for="bore">Ø 40 mm</output>
-        </label>
-        <p class="note">Shown at 1:1 against a 100 mm square. Our range runs from 2 mm to 100 mm.</p>
-      </aside>
     </div>
-  </div>
-</section>
-
-<!-- PROCESS -->
-<section class="section section-alt" id="process" aria-labelledby="process-title">
-  <div class="wrap">
-    <h2 id="process-title">From drawing to tested cylinder</h2>
-    <ol class="steps" id="steps">
-      <li>
-        <span class="step-n">1</span>
-        <h3>Design</h3>
-        <p>In-house CAD design for standard and bespoke cylinders, from your drawing or around the job the cylinder has to do.</p>
-      </li>
-      <li>
-        <span class="step-n">2</span>
-        <h3>Machining</h3>
-        <p>CNC machining and deep hole drilling in our Mohill workshop.</p>
-      </li>
-      <li>
-        <span class="step-n">3</span>
-        <h3>Assembly</h3>
-        <p>Barrel, piston, seals and rod assembled into the finished cylinder.</p>
-      </li>
-      <li>
-        <span class="step-n">4</span>
-        <h3>Testing</h3>
-        <p>Pressure, leakage and durability testing to confirm performance and safety before the cylinder leaves.</p>
-      </li>
-    </ol>
   </div>
 </section>
 
@@ -248,5 +177,6 @@
 </footer>
 
 <script src="main.js"></script>
+<script type="module" src="scene.js"></script>
 </body>
 </html>
