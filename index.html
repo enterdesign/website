@@ -51,6 +51,7 @@
         <a class="link" href="#products">See what we make</a>
       </div>
       <p class="scroll-hint">Scroll to watch one being made</p>
+      <a class="skip-anim" href="#products">Skip the animation</a>
     </div>
 
     <div class="card" id="card" aria-live="polite">
@@ -60,8 +61,8 @@
       <p class="card-data" id="card-data"></p>
     </div>
 
-    <ol class="rail" id="rail" aria-hidden="true">
-      <li>Design</li><li>Turning</li><li>Deep hole drilling</li><li>Assembly</li><li>Testing</li>
+    <ol class="rail" id="rail" aria-label="Jump to a stage">
+      <li><button type="button" data-step="0">Design</button></li><li><button type="button" data-step="1">Turning</button></li><li><button type="button" data-step="2">Deep hole drilling</button></li><li><button type="button" data-step="3">Assembly</button></li><li><button type="button" data-step="4">Testing</button></li>
     </ol>
 
     <pre class="gcode" id="gcode" aria-hidden="true"></pre>

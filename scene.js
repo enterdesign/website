@@ -245,6 +245,7 @@ function update(p, dt) {
   setPhase(ph); updateGcode(ph, q);
   intro.style.opacity = String(1 - sstep(0.035, 0.1, p)); intro.style.visibility = p > 0.11 ? 'hidden' : 'visible';
   card.style.opacity = String(sstep(0.07, 0.12, p));
+  card.style.pointerEvents = p < 0.1 ? 'none' : 'auto';
   gcode.style.opacity = String(sstep(0.1, 0.15, p));
   gauge.classList.toggle('on', ph === 4);
 
