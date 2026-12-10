@@ -1,0 +1,7 @@
+Fonts in this folder are served locally (no requests to Google Fonts).
+
+Barlow          - SIL Open Font License 1.1 - Copyright The Barlow Project Authors
+Chakra Petch    - SIL Open Font License 1.1 - Copyright The Chakra Petch Project Authors
+IBM Plex Mono   - SIL Open Font License 1.1 - Copyright IBM Corp.
+
+License text: https://openfontlicense.org
