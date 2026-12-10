@@ -1,0 +1,25 @@
+:root {
+  --bg: rgba(14, 16, 22, 0.94);
+  --surface: rgba(255, 255, 255, 0.045);
+  --surface-2: rgba(255, 255, 255, 0.08);
+  --line: rgba(255, 255, 255, 0.09);
+  --text: #e9ebf1;
+  --muted: #8b91a1;
+  --accent: #5eeaaa;
+  --warn: #f5b84b;
+  --bad: #f26d6d;
+  --gold: #f2c14e;
+  --c1: #8c93a3; --c2: #4fbf7a; --c3: #4c8df5; --c4: #b26bf0; --c5: #f2b84b;
+  --r: 12px;
+  font-family: Inter, 'Segoe UI', system-ui, sans-serif;
+  font-size: 13px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { background: transparent; }
+html { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--surface-2) transparent; }
+body { padding: 0; user-select: none; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
